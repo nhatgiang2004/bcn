@@ -5,6 +5,7 @@ const CONFIG = {
   TARGET_SHEET: 'CHI_TIEU',
   REPORT_SHEET: 'BAO_CAO',
   TONGHOP_SHEET: 'TONGHOP',
+  MENU_SHEET: 'MENU',
   COMMISSION_SHEET: 'CO_CHE',
   SESSION_PREFIX: 'SESSION_',
   SESSION_TTL: 21600,
@@ -12,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V451';
+const APP_VERSION = 'V452';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -3231,4 +3232,78 @@ function themCotDiaBan() {
   SpreadsheetApp.flush();
   Logger.log('Cột Địa bàn ở vị trí ' + (col + 1) + '. Đã điền sẵn ' + filled + ' dòng.');
   return 'OK';
+}
+
+
+/* ================= V452 - SHEET MENU: thứ tự / nhóm 2 cấp / ẩn hiện menu trái (desktop) =================
+ * Cột: Thứ tự | Mã menu | Tên menu | Tên hiển thị | Menu cha | Hiển thị
+ * - Thứ tự      : số nhỏ đứng trước. Đổi hàng chục (VD 5 -> 10) thì có khoảng cách tách nhóm.
+ * - Mã menu     : mã nút trong app (KHÔNG sửa), VD btnRaQuan.
+ * - Tên menu    : ghi chú cho dễ nhận biết (app không dùng).
+ * - Tên hiển thị: để trống = giữ tên mặc định; điền để đổi tên trên menu.
+ * - Menu cha    : các menu cùng tên Menu cha được gom vào 1 menu 2 cấp (để trống = menu cấp 1).
+ * - Hiển thị    : Có / Không (Không = ẩn với mọi người; quyền ADMIN/ADMIN1/NHANVIEN vẫn áp dụng như cũ).
+ * Nút Đăng xuất luôn nằm cuối, không cần khai báo.
+ */
+const MENU_HEADERS = ['Thứ tự', 'Mã menu', 'Tên menu', 'Tên hiển thị', 'Menu cha', 'Hiển thị'];
+const MENU_DEFAULTS = [
+  [1,  'btnNhap',          'Nhập báo cáo',           '', '',         'Có'],
+  [2,  'btnXem',           'Xem / sửa báo cáo',      '', '',         'Có'],
+  [3,  'btnGuiBaoCao',     'Gửi báo cáo',            '', '',         'Có'],
+  [10, 'btnDash',          'Tổng quan',              '', '',         'Có'],
+  [11, 'btnDashboardMenu', 'Dashboard',              '', '',         'Có'],
+  [20, 'btnBaoCaoDV',      'Báo cáo dịch vụ',        '', 'Báo cáo',  'Có'],
+  [21, 'btnBaoCaoDonVi',   'Báo cáo đơn vị',         '', 'Báo cáo',  'Có'],
+  [22, 'btnRaQuan',        'BC Ra quân',             '', 'Báo cáo',  'Có'],
+  [23, 'btnDanhGia',       'Đánh giá tháng',         '', 'Báo cáo',  'Có'],
+  [24, 'btnChuaBaoCao',    'Chưa báo cáo',           '', 'Báo cáo',  'Có'],
+  [25, 'btnHoaHong',       'Hoa hồng',               '', 'Báo cáo',  'Có'],
+  [30, 'btnCoChe',         'Cơ chế hoa hồng',        '', 'Quản trị', 'Có'],
+  [31, 'btnNguoiDung',     'Quản lý người dùng',     '', 'Quản trị', 'Có'],
+  [32, 'btnChuongTrinh',   'Quản lý chương trình',   '', 'Quản trị', 'Có'],
+  [33, 'btnDichVu',        'Quản lý dịch vụ',        '', 'Quản trị', 'Có'],
+  [40, 'btnSetting',       'Tham số tài khoản',      '', '',         'Có']
+];
+
+/** Tạo sheet MENU với cấu hình mặc định (chạy tay hoặc tự chạy khi app đọc menu lần đầu). */
+function taoSheetMenu() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.MENU_SHEET);
+  if (sh && sh.getLastRow() > 1) return 'Sheet MENU đã có, không ghi đè.';
+  if (!sh) sh = ss.insertSheet(CONFIG.MENU_SHEET);
+  sh.clear();
+  sh.getRange(1, 1, 1, MENU_HEADERS.length).setValues([MENU_HEADERS]).setFontWeight('bold').setBackground('#dbeafe');
+  sh.getRange(2, 1, MENU_DEFAULTS.length, MENU_HEADERS.length).setValues(MENU_DEFAULTS);
+  sh.setFrozenRows(1);
+  sh.getRange(2, 6, MENU_DEFAULTS.length, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Có', 'Không'], true).build());
+  sh.autoResizeColumns(1, MENU_HEADERS.length);
+  return 'Đã tạo sheet MENU (' + MENU_DEFAULTS.length + ' menu).';
+}
+
+/** App gọi sau khi đăng nhập để sắp xếp menu trái. */
+function getMenuConfig(token) {
+  getSession(token);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.MENU_SHEET);
+  if (!sh || sh.getLastRow() < 2) { taoSheetMenu(); sh = ss.getSheetByName(CONFIG.MENU_SHEET); }
+  const v = sh.getDataRange().getValues();
+  const m = headerMap(v[0]);
+  const ix = function (n) { return m[normalize(n)]; };
+  const out = [];
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i];
+    const id = String(r[ix('Mã menu')] || '').trim();
+    if (!id) continue;
+    const show = normalize(ix('Hiển thị') === undefined ? 'co' : r[ix('Hiển thị')]);
+    out.push({
+      order: Number(r[ix('Thứ tự')]) || (1000 + i),
+      id: id,
+      label: ix('Tên hiển thị') === undefined ? '' : String(r[ix('Tên hiển thị')] || '').trim(),
+      parent: ix('Menu cha') === undefined ? '' : String(r[ix('Menu cha')] || '').trim(),
+      show: !(show === 'khong' || show === 'an' || show === 'false' || show === '0')
+    });
+  }
+  out.sort(function (a, b) { return a.order - b.order; });
+  return out;
 }
