@@ -1,0 +1,25 @@
+# Nhật ký thay đổi – Apps Script (Code.gs, Index.html)
+
+Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án Apps Script
+(file Index tương ứng `Index.html`), sau đó **Deploy → Manage deployments → Edit → New version**.
+
+## V435 – Bảng tổng hợp kết quả ra quân
+- Menu mới **📋 BC Ra quân** (ADMIN, ADMIN1).
+- Mỗi dòng 1 nhân viên (Họ tên - Bộ phận), cột theo Nhóm dịch vụ, mỗi nhóm tách
+  Tăng mới / Tái tục (Số lg, Số tiền), cột Tổng cộng và Địa bàn; có dòng cộng theo đơn vị và Tổng cộng.
+- Phân loại Tái tục: cột `Phân loại` / `Loại phát triển` / `Hình thức` trong DICH_VU nếu có;
+  nếu không, tên/mã dịch vụ chứa "tái tục" hoặc "gia hạn". Còn lại là Tăng mới.
+- In khổ A4 ngang, xuất Excel (.xls), chọn nhóm dịch vụ cần hiển thị, sửa được tiêu đề.
+- Server: `getRaQuanReport(token, filters)`.
+
+## V434 – Đánh giá kinh doanh tháng
+- Menu **🏆 Đánh giá tháng**: tổng quan, nhận xét tự động, xếp loại điểm bán, đánh giá nhóm dịch vụ.
+- Server: `getMonthlyEvaluation(token, filters)`.
+
+## PRINT VIEW
+- Nút PRINT VIEW (desktop) chỉ còn ở menu Chưa báo cáo.
+
+## V433 – Sửa lỗi NHANVIEN không thấy số liệu
+- Tên đăng nhập là số điện thoại bị Google Sheets mất số 0 đầu ở BAO_CAO.
+- Thêm `loginKey_()` so sánh bỏ số 0 đầu; ghi mới định dạng Text.
+- Hàm chạy 1 lần `repairReportUsernamesV433()` để sửa dữ liệu cũ.
