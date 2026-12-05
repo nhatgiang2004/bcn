@@ -28,3 +28,7 @@ Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án App
 - Sửa link manifest sai (`manifest-bdth.json` → `manifest-bcn.json`), nhờ đó "Thêm vào màn hình chính" nhận đúng tên, icon, chế độ standalone.
 - Bỏ thẻ meta Apple bị lặp, bỏ favicon trùng, thống nhất phiên bản icon `?v=7`.
 - Đổi tên app trong manifest từ "cccd" thành "Báo cáo Bán hàng - Bưu điện Thanh Hóa".
+
+## Trang mở app – vào thẳng web app (theo file mẫu)
+- `index.html` viết lại theo mẫu: web app nhúng toàn màn hình ngay khi mở, có màn hình chờ;
+  sau 12 giây chưa tải xong thì hiện nút "Mở trực tiếp".
