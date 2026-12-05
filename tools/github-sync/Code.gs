@@ -17,13 +17,31 @@ const SYNC = {
   KEEP: ['CHANGELOG.md', 'README.md']   // không xóa các file này trong apps-script/
 };
 
+/**
+ * CÁCH KHAI BÁO NHANH (làm 1 lần):
+ * 1. Dán token GitHub và Mã tập lệnh của web app vào 2 dòng bên dưới.
+ * 2. Chọn hàm khaiBao ở thanh trên → bấm Chạy.
+ * 3. Xóa token khỏi 2 dòng này (đưa về '') rồi bấm Lưu – token đã được cất trong Thuộc tính tập lệnh.
+ */
+function khaiBao() {
+  const GITHUB_TOKEN = '';   // ví dụ: 'github_pat_11AB...'
+  const APP_SCRIPT_ID = '';  // ví dụ: '1AbCdEf...' (Cài đặt dự án của web app → Mã tập lệnh)
+  const props = PropertiesService.getScriptProperties();
+  if (GITHUB_TOKEN) props.setProperty('GITHUB_TOKEN', GITHUB_TOKEN.trim());
+  if (APP_SCRIPT_ID) props.setProperty('APP_SCRIPT_ID', APP_SCRIPT_ID.trim());
+  const t = props.getProperty('GITHUB_TOKEN'), id = props.getProperty('APP_SCRIPT_ID');
+  Logger.log('GITHUB_TOKEN: ' + (t ? 'ĐÃ CÓ (' + t.slice(0, 11) + '…)' : 'CHƯA CÓ'));
+  Logger.log('APP_SCRIPT_ID: ' + (id || 'CHƯA CÓ'));
+  if (t && id) Logger.log('Xong. Hãy xóa token khỏi code, Lưu, rồi chạy pushToGitHub.');
+}
+
 /** Chạy hàm này để đẩy code lên GitHub ngay. */
 function pushToGitHub() {
   const props = PropertiesService.getScriptProperties();
   const token = String(props.getProperty('GITHUB_TOKEN') || '').trim();
   const scriptId = String(props.getProperty('APP_SCRIPT_ID') || '').trim();
-  if (!token) throw new Error('Chưa khai báo GITHUB_TOKEN trong Thuộc tính tập lệnh.');
-  if (!scriptId) throw new Error('Chưa khai báo APP_SCRIPT_ID trong Thuộc tính tập lệnh.');
+  if (!token) throw new Error('Chưa khai báo GITHUB_TOKEN. Điền token vào hàm khaiBao rồi chạy khaiBao trước.');
+  if (!scriptId) throw new Error('Chưa khai báo APP_SCRIPT_ID. Điền Mã tập lệnh của web app vào hàm khaiBao rồi chạy khaiBao trước.');
 
   // 1. Đọc toàn bộ file của web app
   const files = readAppFiles_(scriptId);
