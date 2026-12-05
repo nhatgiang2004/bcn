@@ -12,7 +12,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V447';
+const APP_VERSION = 'V448';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -3095,15 +3095,21 @@ function getRaQuanReport(token, filters) {
   if (wanted.length) groups = groups.filter(function (g) { return wanted.indexOf(normalize(g)) >= 0; });
 
   // Cột báo cáo = (Nhóm dịch vụ, Nhóm con) theo thứ tự DICH_VU, thêm nhóm con chỉ có trong số liệu.
-  const cols = [];
-  groups.forEach(function (g) {
+  // V448: allCols = mọi cột có thể chọn; filters.cols = danh sách key cột được chọn (rỗng = tất cả).
+  const allCols = [];
+  allGroups.forEach(function (g) {
     const subs = (kindMap.__subs[g] || []).slice();
     (seenSubs[g] || []).forEach(function (x) { if (subs.indexOf(x) < 0) subs.push(x); });
     if (!subs.length) subs.push('');
     // Có nhóm con thì bỏ cột "trống nhóm con" nếu không có số liệu
     const named = subs.filter(function (x) { return x; });
     const useSubs = named.length ? subs.filter(function (x) { return x || (seenSubs[g] || []).indexOf('') >= 0; }) : [''];
-    useSubs.forEach(function (x) { cols.push({ key: g + '||' + x, group: g, sub: x || (named.length ? '(Khác)' : '') }); });
+    useSubs.forEach(function (x) { allCols.push({ key: g + '||' + x, group: g, sub: x || (named.length ? '(Khác)' : '') }); });
+  });
+  const wantedCols = Array.isArray(filters.cols) ? filters.cols.map(String) : [];
+  const cols = allCols.filter(function (c) {
+    if (wantedCols.length) return wantedCols.indexOf(c.key) >= 0;
+    return groups.indexOf(c.group) >= 0;
   });
 
   // ---- 4. Dòng báo cáo, gom theo Địa bàn (thứ tự xuất hiện trong NGUOI_DUNG) ----
@@ -3127,7 +3133,7 @@ function getRaQuanReport(token, filters) {
   return {
     fromDate: fromKey, toDate: toKey,
     scopeUnit: reqUnit ? (unitNames[reqUnit] || user.donVi || '') : '',
-    groups: groups, allGroups: allGroups, cols: cols, rows: rows,
+    groups: groups, allGroups: allGroups, cols: cols, allCols: allCols, rows: rows,
     units: Object.keys(unitNames).map(function (k) { return unitNames[k]; })
       .sort(function (a, b) { return a.localeCompare(b, 'vi'); }),
     builtAt: PropertiesService.getScriptProperties().getProperty('TONGHOP_BUILT') || ''

@@ -9165,21 +9165,40 @@ function getDirectDepartmentOnly(item){
     t.value=keyOf(now);
   }
 
-  function renderGroupPicker_(all){
+  /* V448: chọn theo Nhóm dịch vụ và từng Nhóm con. RQ_COLS_SEL = danh sách key cột được chọn (null = tất cả). */
+  var RQ_COLS_SEL=null;
+  function renderGroupPicker_(all, allCols){
     var wrap=el('raQuanGroupWrap'), box=el('raQuanGroups');
-    if(!all||!all.length){ wrap.classList.add('hidden'); box.innerHTML=''; return; }
+    allCols=Array.isArray(allCols)&&allCols.length?allCols:(all||[]).map(function(g){return {key:g+'||',group:g,sub:''};});
+    if(!allCols.length){ wrap.classList.add('hidden'); box.innerHTML=''; return; }
     wrap.classList.remove('hidden');
-    box.innerHTML=all.map(function(g){
-      var on=!RQ_GROUPS_SEL||RQ_GROUPS_SEL.indexOf(g)>=0;
-      return '<label><input type="checkbox" value="'+escapeHtml(g)+'"'+(on?' checked':'')+'> '+escapeHtml(g)+'</label>';
+    var runs=[];
+    allCols.forEach(function(c){ var l=runs[runs.length-1]; if(l&&l.group===c.group) l.cols.push(c); else runs.push({group:c.group,cols:[c]}); });
+    function on(k){ return !RQ_COLS_SEL||RQ_COLS_SEL.indexOf(k)>=0; }
+    box.innerHTML=runs.map(function(run){
+      var hasSub=run.cols.some(function(c){return c.sub;});
+      var allOn=run.cols.every(function(c){return on(c.key);}), someOn=run.cols.some(function(c){return on(c.key);});
+      var g='<label class="rq-g"><input type="checkbox" data-group="'+escapeHtml(run.group)+'"'+(allOn?' checked':'')+(someOn&&!allOn?' data-mixed="1"':'')+'> <b>'+escapeHtml(run.group)+'</b></label>';
+      if(!hasSub) return '<span class="rq-gbox">'+g.replace('data-group=','data-key="'+escapeHtml(run.cols[0].key)+'" data-group=')+'</span>';
+      return '<span class="rq-gbox">'+g+'<span class="rq-subs">'+run.cols.map(function(c){
+        return '<label><input type="checkbox" data-key="'+escapeHtml(c.key)+'"'+(on(c.key)?' checked':'')+'> '+escapeHtml(c.sub)+'</label>';
+      }).join('')+'</span></span>';
     }).join('');
-    box.querySelectorAll('input').forEach(function(cb){
-      cb.addEventListener('change',function(){
-        var sel=[].slice.call(box.querySelectorAll('input:checked')).map(function(x){return x.value;});
-        RQ_GROUPS_SEL=sel.length===all.length?null:sel;
-        load_();
+    box.querySelectorAll('input[data-mixed]').forEach(function(x){ x.indeterminate=true; });
+    function collect(){
+      var keys=[]; box.querySelectorAll('input[data-key]').forEach(function(x){ if(x.checked) keys.push(x.getAttribute('data-key')); });
+      RQ_COLS_SEL=keys.length===allCols.length?null:keys;
+      if(!keys.length){ showMsg('raQuanMsg','Chọn ít nhất một nhóm dịch vụ / nhóm con.','warning'); return; }
+      load_();
+    }
+    box.querySelectorAll('input[data-group]:not([data-key])').forEach(function(gx){
+      gx.addEventListener('change',function(){
+        var grp=gx.closest('.rq-gbox');
+        grp.querySelectorAll('input[data-key]').forEach(function(x){ x.checked=gx.checked; });
+        collect();
       });
     });
+    box.querySelectorAll('input[data-key]').forEach(function(x){ x.addEventListener('change',collect); });
   }
 
   function buildHtml_(d){
@@ -9276,7 +9295,7 @@ function getDirectDepartmentOnly(item){
         if(btn){btn.disabled=false;btn.textContent='XEM BÁO CÁO';}
         RQ=d||{};
         if(r==='ADMIN'){ var cur=unitSel.value; fillSimpleSelect('raQuanUnit',RQ.units||[],'Tất cả'); unitSel.value=cur; }
-        renderGroupPicker_(RQ.allGroups||[]);
+        renderGroupPicker_(RQ.allGroups||[], RQ.allCols||[]);
         render_();
         if(!(RQ.allGroups||[]).length) showMsg('raQuanMsg','Không có số liệu bán hàng trong khoảng ngày đã chọn.','warning');
         else hideMsg('raQuanMsg');
@@ -9287,7 +9306,7 @@ function getDirectDepartmentOnly(item){
       })
       .getRaQuanReport(TOKEN,{
         fromDate:el('raQuanFrom').value, toDate:el('raQuanTo').value,
-        unit:r==='ADMIN'?unitSel.value:'', groups:RQ_GROUPS_SEL||[],
+        unit:r==='ADMIN'?unitSel.value:'', groups:[], cols:RQ_COLS_SEL||[],
         onlyActive:el('raQuanOnlyActive').checked
       });
   }
@@ -9342,7 +9361,7 @@ function getDirectDepartmentOnly(item){
         .refreshTongHop(TOKEN);
     });
     ['raQuanFrom','raQuanTo','raQuanUnit','raQuanOnlyActive'].forEach(function(id){
-      el(id).addEventListener('change',function(){ if(id==='raQuanUnit') RQ_GROUPS_SEL=null; load_(); });
+      el(id).addEventListener('change',function(){ if(id==='raQuanUnit') RQ_COLS_SEL=null; load_(); });
     });
     ['raQuanOrg','raQuanTitle'].forEach(function(id){ el(id).addEventListener('input',render_); });
   }
@@ -9421,7 +9440,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V447";
+window.BCN_APP_VERSION = "V448";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -9486,5 +9505,14 @@ window.BCN_APP_VERSION = "V447";
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
 </script>
+
+<style id="v448-chon-nhom-con">
+#tabRaQuan .rq-groups{align-items:flex-start!important}
+#tabRaQuan .rq-gbox{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;
+  border:1px solid var(--line,#e2e8f0);border-radius:10px;background:#fff;margin:0 8px 6px 0}
+#tabRaQuan .rq-gbox .rq-g{margin-right:4px!important}
+#tabRaQuan .rq-subs{display:inline-flex;flex-wrap:wrap;gap:4px 12px;padding-left:10px;border-left:1px solid var(--line,#e2e8f0)}
+#tabRaQuan .rq-subs label{margin:0!important;font-weight:500}
+</style>
 </body>
 </html>
