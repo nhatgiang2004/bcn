@@ -13,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V453';
+const APP_VERSION = 'V454';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2830,7 +2830,8 @@ function getMonthlyEvaluation(token, filters) {
  */
 function isRenewalText_(v) {
   const s = normalize(v);
-  return /tai tuc|gia han/.test(s);
+  // V454: thêm "đóng tiếp", "tục phí", "tái đóng"
+  return /tai tuc|gia han|dong tiep|tuc phi|tai dong/.test(s);
 }
 
 function buildRaQuanServiceKind_() {
@@ -2867,7 +2868,8 @@ function buildRaQuanServiceKind_() {
     item.active = !/(khoa|inactive|ngung|tam dung|huy)/.test(st);
     if (!item.active) { if (ten) out[normalize(ten)] = item; if (ma) out[normalize(ma)] = item; continue; }
     out.__activeSubs[item.group + '||' + item.sub] = true;
-    if (renew || kindText) out.__split[item.group + '||' + item.sub] = true;
+    // V454: tách cột khi có dịch vụ Tái tục/Đóng tiếp, có ghi "tăng mới", hoặc có điền Phân loại
+    if (renew || kindText || /tang moi/.test(normalize(ten + ' ' + ma))) out.__split[item.group + '||' + item.sub] = true;
     if (item.group && out.__groups.indexOf(item.group) < 0) out.__groups.push(item.group);
     if (item.group) {
       const list = out.__subs[item.group] || (out.__subs[item.group] = []);
@@ -2886,7 +2888,7 @@ function buildRaQuanServiceKind_() {
  *   lần xem báo cáo kế tiếp tự dựng lại TONGHOP một lần.
  * - Chạy tay: rebuildTongHop()  (VD sau khi dán dữ liệu hàng loạt vào BAO_CAO).
  */
-const TONGHOP_LOGIC = 'V451'; // đổi khi thay cách tổng hợp => TONGHOP tự dựng lại
+const TONGHOP_LOGIC = 'V454'; // đổi khi thay cách tổng hợp => TONGHOP tự dựng lại
 const TONGHOP_HEADERS = ['Ngày', 'Tên đơn vị', 'Tên đăng nhập', 'Họ tên', 'Bộ phận', 'Nhóm dịch vụ', 'Nhóm con', 'Loại', 'Số lượng', 'Số tiền'];
 
 function markTongHopDirty_() {
