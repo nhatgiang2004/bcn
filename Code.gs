@@ -12,7 +12,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V448';
+const APP_VERSION = 'V449';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2847,6 +2847,9 @@ function buildRaQuanServiceKind_() {
   const nhomIdx = findFirst(map, ['Nhóm dịch vụ']);
   const kindIdx = findFirst(map, ['Phân loại', 'Loại phát triển', 'Hình thức']);
   const subIdx = findFirst(map, ['Nhóm con', 'Nhóm dịch vụ con', 'Nhóm phụ']);
+  const statusIdx = findFirst(map, ['Trạng thái']);
+  // V449: chỉ nhóm / nhóm con có dịch vụ đang hoạt động mới được hiện trên báo cáo
+  Object.defineProperty(out, '__activeSubs', { value: {}, enumerable: false });
   for (let i = 1; i < values.length; i++) {
     const r = values[i];
     const ten = tenIdx >= 0 ? String(r[tenIdx] || '').trim() : '';
@@ -2856,6 +2859,10 @@ function buildRaQuanServiceKind_() {
     const renew = kindText ? isRenewalText_(kindText) : (isRenewalText_(ten) || isRenewalText_(ma));
     const item = { group: nhomIdx >= 0 ? String(r[nhomIdx] || '').trim() : '',
       sub: subIdx >= 0 ? String(r[subIdx] || '').trim() : '', renew: renew };
+    const st = statusIdx >= 0 ? normalize(r[statusIdx]) : '';
+    item.active = !/(khoa|inactive|ngung|tam dung|huy)/.test(st);
+    if (!item.active) { if (ten) out[normalize(ten)] = item; if (ma) out[normalize(ma)] = item; continue; }
+    out.__activeSubs[item.group + '||' + item.sub] = true;
     if (item.group && out.__groups.indexOf(item.group) < 0) out.__groups.push(item.group);
     if (item.group) {
       const list = out.__subs[item.group] || (out.__subs[item.group] = []);
@@ -3085,11 +3092,14 @@ function getRaQuanReport(token, filters) {
 
   // ---- 3. Nhóm dịch vụ: tất cả nhóm trong DICH_VU + nhóm chỉ có trong số liệu ----
   const kindMap = buildRaQuanServiceKind_();
+  // V449: chỉ nhóm có dịch vụ đang hoạt động; số liệu của dịch vụ đã ngừng không hiện cột riêng.
   let groups = kindMap.__groups.slice();
-  Object.keys(groupTotals).forEach(function (g) {
-    if (groups.indexOf(g) < 0 && g !== '(Chưa phân loại)') groups.push(g);
-  });
   if (groupTotals['(Chưa phân loại)'] !== undefined) groups.push('(Chưa phân loại)');
+  Object.keys(seenSubs).forEach(function (g) {
+    seenSubs[g] = seenSubs[g].filter(function (x) {
+      return g === '(Chưa phân loại)' || kindMap.__activeSubs[g + '||' + x] || (x === '' && groups.indexOf(g) >= 0);
+    });
+  });
   const allGroups = groups.slice();
   const wanted = Array.isArray(filters.groups) ? filters.groups.map(function (g) { return normalize(g); }).filter(Boolean) : [];
   if (wanted.length) groups = groups.filter(function (g) { return wanted.indexOf(normalize(g)) >= 0; });
