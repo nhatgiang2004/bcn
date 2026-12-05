@@ -3,7 +3,7 @@
   "short_name": "BCN Bán hàng",
   "description": "BCN Bán hàng",
 
-  "start_url": "./Index.html",
+  "start_url": "./index.html",
   "scope": "./",
 
   "display": "standalone",
