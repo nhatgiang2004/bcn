@@ -1,0 +1,74 @@
+<!-- BCN-GITHUB:START -->
+  <!-- Khối này chỉ có ở bản chạy trên GitHub Pages (index.html).
+       Chỉ cần sửa APP_URL khi Apps Script đổi link triển khai. -->
+  <script>
+    window.BCN_APP_URL = "__APP_URL__";
+  </script>
+  <meta name="theme-color" content="#0b4a87">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bưu điện Thanh Hóa">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon/vnpost-180.png?v=7">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon/vnpost-192.png?v=7">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon/vnpost-512.png?v=7">
+  <link rel="manifest" href="./manifest-bcn.json?v=7">
+  <script>
+  /* google.script.run cho GitHub Pages: gửi lệnh tới Apps Script (doPost trong Api.gs) */
+  (function () {
+    if (window.google && window.google.script && window.google.script.run) return; // đang chạy trong Apps Script
+    var URL_ = window.BCN_APP_URL;
+    function call(fn, args) {
+      return fetch(URL_, {
+        method: 'POST',
+        redirect: 'follow',
+        body: JSON.stringify({ fn: fn, args: args })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('Máy chủ trả lỗi HTTP ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        var d;
+        try { d = JSON.parse(t); } catch (e) {
+          throw new Error('Máy chủ chưa có Api.gs hoặc chưa triển khai bản mới (quyền truy cập phải là "Bất kỳ ai").');
+        }
+        if (!d.ok) throw new Error(d.error || 'Lỗi máy chủ');
+        return d.result;
+      }, function (err) {
+        if (err && /Failed to fetch|NetworkError|Load failed/i.test(err.message || '')) {
+          throw new Error('Không kết nối được máy chủ. Kiểm tra mạng hoặc quyền truy cập Apps Script ("Bất kỳ ai").');
+        }
+        throw err;
+      });
+    }
+    function runner(ok, fail, user) {
+      return new Proxy({}, {
+        get: function (_, name) {
+          if (name === 'withSuccessHandler') return function (f) { return runner(f, fail, user); };
+          if (name === 'withFailureHandler') return function (f) { return runner(ok, f, user); };
+          if (name === 'withUserObject') return function (u) { return runner(ok, fail, u); };
+          if (typeof name !== 'string' || name === 'then') return undefined;
+          return function () {
+            var args = Array.prototype.slice.call(arguments);
+            call(name, args).then(function (res) {
+              if (ok) ok(res, user);
+            }, function (err) {
+              if (fail) fail(err, user); else console.error(name, err);
+            });
+          };
+        }
+      });
+    }
+    window.google = window.google || {};
+    window.google.script = {
+      run: runner(null, null, undefined),
+      host: { close: function () {}, setHeight: function () {}, setWidth: function () {},
+              editor: { focus: function () {} }, origin: location.origin },
+      url: { getLocation: function (cb) {
+        var p = {}, ps = {};
+        new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; (ps[k] = ps[k] || []).push(v); });
+        cb({ parameter: p, parameters: ps, hash: location.hash.replace(/^#/, '') });
+      } }
+    };
+  })();
+  </script>
+<!-- BCN-GITHUB:END -->

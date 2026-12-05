@@ -42,3 +42,10 @@ Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án App
 - `apps-script/Index.html`: web app gửi tín hiệu `postMessage({bcn:'ready'})` cho trang mở app.
 - `index.html`: chỉ ẩn màn hình chờ khi nhận tín hiệu; nếu 8 giây sau khi khung tải xong vẫn không có
   (Google từ chối nhúng) thì tự chuyển sang mở trực tiếp link Apps Script.
+
+## V438 – Web app chạy trực tiếp trên GitHub Pages
+- `index.html` (gốc repo) = nguyên giao diện `apps-script/Index.html` + khối `BCN-GITHUB` ở đầu `<head>`:
+  link Apps Script (`BCN_APP_URL`), icon/manifest và lớp thay thế `google.script.run` gửi lệnh qua `fetch`.
+- `apps-script/Api.gs` (file mới, thêm vào dự án Apps Script): `doPost` nhận lệnh từ GitHub và gọi đúng hàm trong Code.gs.
+  Không sửa Code.gs / Index.html.
+- Tạo lại `index.html` sau khi sửa giao diện: `python3 tools/build-github-index.py <APP_URL>`.
