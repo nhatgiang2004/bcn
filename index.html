@@ -1500,6 +1500,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
             <div class="field"><label>Số điện thoại</label><input id="adminUserPhone"  inputmode="numeric" autocomplete="tel"></div>
             <div class="field"><label for="adminUserDonVi">Tên đơn vị</label><select id="adminUserDonVi"><option value="">Đang tải danh mục đơn vị...</option></select></div>
             <div class="field"><label>Bộ phận</label><input id="adminUserBoPhan" type="text"></div>
+            <div class="field"><label>Địa bàn</label><input id="adminUserDiaBan" type="text" placeholder="VD: Triệu Sơn"></div>
             <div class="field"><label>Mã Bưu cục</label><input id="adminUserMaBC" type="text"></div>
             <div class="field"><label>Cấp quyền</label><select id="adminUserRole"><option value="NHANVIEN">NHANVIEN</option><option value="ADMIN1">ADMIN1</option><option value="ADMIN">ADMIN</option></select></div>
             <div class="field"><label>Trạng thái</label><select id="adminUserStatus"><option value="Hoạt động">Hoạt động</option><option value="Khóa">Khóa</option></select></div>
@@ -1977,21 +1978,25 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
         <div class="metric">
           <div class="small">Tổng sản lượng</div>
           <div id="metricQty" class="n">0</div>
+          <div class="metric-sub">Sản lượng ghi nhận</div>
         </div>
 
         <div class="metric">
           <div class="small">Tổng doanh số</div>
           <div id="metricRevenue" class="n">0 đ</div>
+          <div class="metric-sub">Doanh số trong kỳ</div>
         </div>
 
         <div class="metric">
           <div class="small">Số dòng báo cáo</div>
           <div id="metricRows" class="n">0</div>
+          <div class="metric-sub">Dòng báo cáo đã nhập</div>
         </div>
 
         <div class="metric">
           <div class="small">Tỷ lệ hoàn thành</div>
           <div id="metricPercent" class="n">-</div>
+          <div class="metric-sub">So với chỉ tiêu</div>
         </div>
 
       </div>
@@ -6222,11 +6227,11 @@ if (xemButton) {
   function editAdminUser(rowNumber){
     ADMIN_MASTER_TAB='nguoiDung'; const x=ADMIN_MASTER_DATA.users.find(a=>Number(a.rowNumber)===Number(rowNumber)); if(!x)return;
     resetAdminForm(); document.getElementById('adminUserForm').classList.remove('hidden');
-    document.getElementById('adminUserRow').value=x.rowNumber; document.getElementById('adminUserHoTen').value=x.hoTen; document.getElementById('adminUserUsername').value=x.username; document.getElementById('adminUserPhone').value=x.soDienThoai||''; document.getElementById('adminUserDonVi').value=x.donVi; document.getElementById('adminUserBoPhan').value=x.boPhan; document.getElementById('adminUserMaBC').value=x.maBC; document.getElementById('adminUserRole').value=x.role; document.getElementById('adminUserStatus').value=x.status||'Hoạt động'; document.getElementById('adminUserNote').value=x.ghiChu||'';
+    document.getElementById('adminUserRow').value=x.rowNumber; document.getElementById('adminUserHoTen').value=x.hoTen; document.getElementById('adminUserUsername').value=x.username; document.getElementById('adminUserPhone').value=x.soDienThoai||''; document.getElementById('adminUserDonVi').value=x.donVi; document.getElementById('adminUserBoPhan').value=x.boPhan; if(document.getElementById('adminUserDiaBan')) document.getElementById('adminUserDiaBan').value=x.diaBan||''; document.getElementById('adminUserMaBC').value=x.maBC; document.getElementById('adminUserRole').value=x.role; document.getElementById('adminUserStatus').value=x.status||'Hoạt động'; document.getElementById('adminUserNote').value=x.ghiChu||'';
     loadAdminUserUnits(x.donVi);
   }
   function saveAdminUser(){
-    const d={rowNumber:Number(document.getElementById('adminUserRow').value||0),hoTen:document.getElementById('adminUserHoTen').value,username:document.getElementById('adminUserUsername').value,password:document.getElementById('adminUserPassword').value,soDienThoai:document.getElementById('adminUserPhone').value,donVi:document.getElementById('adminUserDonVi').value,boPhan:document.getElementById('adminUserBoPhan').value,maBC:document.getElementById('adminUserMaBC').value,role:document.getElementById('adminUserRole').value,status:document.getElementById('adminUserStatus').value,ghiChu:document.getElementById('adminUserNote').value};
+    const d={rowNumber:Number(document.getElementById('adminUserRow').value||0),hoTen:document.getElementById('adminUserHoTen').value,username:document.getElementById('adminUserUsername').value,password:document.getElementById('adminUserPassword').value,soDienThoai:document.getElementById('adminUserPhone').value,donVi:document.getElementById('adminUserDonVi').value,boPhan:document.getElementById('adminUserBoPhan').value,diaBan:(document.getElementById('adminUserDiaBan')||{}).value||'',maBC:document.getElementById('adminUserMaBC').value,role:document.getElementById('adminUserRole').value,status:document.getElementById('adminUserStatus').value,ghiChu:document.getElementById('adminUserNote').value};
     google.script.run.withSuccessHandler(adminResult).withFailureHandler(adminFailure).adminSaveUser(TOKEN,d);
   }
   async function deleteAdminUser(row){ if(!(await appConfirm('Xóa người dùng này?')))return; google.script.run.withSuccessHandler(adminResult).withFailureHandler(adminFailure).adminDeleteUser(TOKEN,row); }
@@ -9232,7 +9237,7 @@ function getDirectDepartmentOnly(item){
       });
       add(uT,r.total); add(grandT,r.total);
       h+='<td class="n">'+num(r.total.nq)+'</td><td class="n">'+num(r.total.nm)+'</td><td class="n">'+num(r.total.rq)+'</td><td class="n">'+num(r.total.rm)+'</td>';
-      h+='<td>'+escapeHtml(r.donVi)+'</td></tr>';
+      h+='<td>'+escapeHtml(r.diaBan||r.donVi)+'</td></tr>';
     });
     flushUnit_();
     h+=sumRow_('TỔNG CỘNG','rq-total',grand,grandT);
@@ -9319,5 +9324,42 @@ function getDirectDepartmentOnly(item){
   else install_();
 })();
 </script>
+
+<style id="v443-mau-sac">
+/* ===== V443: Tổng quan – 4 mảng màu (xanh dương, xanh lá, cam, tím) ===== */
+#tabDash .cards .metric{
+  border:0;color:#fff;padding:16px 18px 14px;border-radius:16px;
+  background:var(--mg);box-shadow:0 10px 22px -12px var(--msh);
+}
+#tabDash .cards .metric::before{display:none}
+#tabDash .cards .metric::after{
+  content:"";position:absolute;right:-26px;bottom:-34px;width:110px;height:110px;border-radius:50%;
+  background:rgba(255,255,255,.12);pointer-events:none;
+}
+#tabDash .cards .metric:nth-child(4n+1){--mg:linear-gradient(135deg,#29a8f0 0%,#1683dc 100%);--msh:rgba(22,131,220,.55)}
+#tabDash .cards .metric:nth-child(4n+2){--mg:linear-gradient(135deg,#1db67a 0%,#0e8a57 100%);--msh:rgba(14,138,87,.55)}
+#tabDash .cards .metric:nth-child(4n+3){--mg:linear-gradient(135deg,#fb8c2e 0%,#ea6413 100%);--msh:rgba(234,100,19,.55)}
+#tabDash .cards .metric:nth-child(4n+4){--mg:linear-gradient(135deg,#9473f8 0%,#6849dd 100%);--msh:rgba(104,73,221,.55)}
+#tabDash .cards .metric .small{color:rgba(255,255,255,.95);font-size:13px;font-weight:700;margin-bottom:8px}
+#tabDash .cards .metric .n{color:#fff;font-size:28px;font-weight:800;letter-spacing:-.5px}
+#tabDash .cards .metric .metric-sub{margin-top:6px;font-size:12px;color:rgba(255,255,255,.85);font-weight:500}
+body.ui-mobile #tabDash .cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+body.ui-mobile #tabDash .cards .metric{padding:13px 14px 12px;border-radius:14px}
+body.ui-mobile #tabDash .cards .metric .n{font-size:21px}
+body.ui-mobile #tabDash .cards .metric .metric-sub{font-size:11px}
+
+/* ===== V443: Dock điện thoại – mỗi icon một màu ===== */
+#mobileBottomNav [data-target="btnNhap"]{--c:#0ea5e9;--cb:rgba(14,165,233,.14)}
+#mobileBottomNav [data-target="btnXem"]{--c:#10b981;--cb:rgba(16,185,129,.14)}
+#mobileBottomNav [data-target="btnDash"]{--c:#f97316;--cb:rgba(249,115,22,.14)}
+#mobileBottomNav [data-target="btnGuiBaoCao"]{--c:#8b5cf6;--cb:rgba(139,92,246,.14)}
+#mobileBottomNav #mobileMoreButton{--c:#475569;--cb:rgba(71,85,105,.12)}
+body.ui-mobile #mobileBottomNav > button .mnav-icon{color:var(--c,#64748b)}
+body.ui-mobile #mobileBottomNav > button .mnav-label{color:#64748b}
+body.ui-mobile #mobileBottomNav > button.is-active .mnav-label,
+body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-label{color:var(--c);font-weight:700}
+body.ui-mobile #mobileBottomNav > button.is-active::before{background:var(--cb,var(--brand-50))}
+body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
+</style>
 </body>
 </html>

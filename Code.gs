@@ -1812,6 +1812,7 @@ function getAdminUsers_() {
     rowNumber: i + 2,
     donVi: String(row[map[normalize('Tên đơn vị')]] || '').trim(),
     boPhan: String(row[map[normalize('Bộ phận')]] || '').trim(),
+    diaBan: map[normalize('Địa bàn')] === undefined ? '' : String(row[map[normalize('Địa bàn')]] || '').trim(),
     maBC: String(row[map[normalize('Mã Bưu cục')]] || '').trim(),
     username: String(row[map[normalize('Tên đăng nhập')]] || '').trim(),
     role: String(row[map[normalize('Cấp quyền')]] || '').trim().toUpperCase(),
@@ -1896,6 +1897,7 @@ function adminSaveUser(token, data) {
   put('Cấp quyền', String(data.role || 'NHANVIEN').trim().toUpperCase());
   put('Trạng thái', String(data.status || 'Hoạt động').trim());
   put('Họ tên', String(data.hoTen || '').trim());
+  if (data.diaBan !== undefined) put('Địa bàn', String(data.diaBan || '').trim());
   if (phoneIdx !== undefined) row[phoneIdx] = String(data.soDienThoai || '').trim();
   // QUAN TRỌNG: giữ nguyên Tên đăng nhập và Số điện thoại dưới dạng TEXT.
   // Đặt định dạng Text TRƯỚC khi ghi để không mất số 0 đầu.
@@ -2873,12 +2875,13 @@ function getRaQuanReport(token, filters) {
   const empKey = function (unit, login, name) {
     return normalize(unit) + '|' + (loginKey_(login) || normalize(name));
   };
-  const ensureEmp = function (unit, point, login, name) {
+  const ensureEmp = function (unit, point, login, name, diaBan) {
     const k = empKey(unit, login, name);
+    if (emps[k] && !emps[k].diaBan && diaBan) emps[k].diaBan = diaBan;
     if (!emps[k]) {
-      const uk = normalize(unit);
+      const uk = normalize(diaBan || unit);
       if (unitOrder[uk] === undefined) unitOrder[uk] = Object.keys(unitOrder).length;
-      emps[k] = { hoTen: name || login || '(Không rõ)', boPhan: point || '', donVi: unit || '', cells: {}, ord: ordSeq++, unitOrd: unitOrder[uk] };
+      emps[k] = { hoTen: name || login || '(Không rõ)', boPhan: point || '', donVi: unit || '', diaBan: diaBan || '', cells: {}, ord: ordSeq++, unitOrd: unitOrder[uk] };
     }
     if (!emps[k].boPhan && point) emps[k].boPhan = point;
     if ((!emps[k].hoTen || emps[k].hoTen === login) && name) emps[k].hoTen = name;
@@ -2898,7 +2901,8 @@ function getRaQuanReport(token, filters) {
       if (['khoa', 'inactive'].includes(normalize(r[ix('Trạng thái')]))) continue;
       if (!inScope(unit)) continue;
       ensureEmp(unit, String(r[ix('Bộ phận')] || '').trim(),
-        String(r[ix('Tên đăng nhập')] || '').trim(), String(r[ix('Họ tên')] || '').trim());
+        String(r[ix('Tên đăng nhập')] || '').trim(), String(r[ix('Họ tên')] || '').trim(),
+        ix('Địa bàn') === undefined ? '' : String(r[ix('Địa bàn')] || '').trim());
     }
   }
 
@@ -2955,7 +2959,7 @@ function getRaQuanReport(token, filters) {
       cells[g] = c;
       tot.nq += c.nq; tot.nm += c.nm; tot.rq += c.rq; tot.rm += c.rm;
     });
-    return { hoTen: e.hoTen, boPhan: e.boPhan, donVi: e.donVi, cells: cells, total: tot, ord: e.ord, unitOrd: e.unitOrd };
+    return { hoTen: e.hoTen, boPhan: e.boPhan, donVi: e.donVi, diaBan: e.diaBan || e.donVi, cells: cells, total: tot, ord: e.ord, unitOrd: e.unitOrd };
   });
   if (onlyActive) rows = rows.filter(function (r) { return r.total.nq || r.total.nm || r.total.rq || r.total.rm; });
   // V440: giữ thứ tự theo danh sách NGUOI_DUNG, gom theo địa bàn
@@ -3018,4 +3022,30 @@ function apiJson_(obj) {
     return v;
   });
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+/** V443 – CHẠY 1 LẦN: thêm cột "Địa bàn" vào cuối sheet NGUOI_DUNG (nếu chưa có)
+ * và điền sẵn bằng Tên đơn vị cho các dòng đang trống. Sau đó sửa lại Địa bàn cho đúng. */
+function themCotDiaBan() {
+  const sh = getSheetOrThrow(CONFIG.USER_SHEET);
+  const values = sh.getDataRange().getValues();
+  const map = headerMap(values[0]);
+  let col = map[normalize('Địa bàn')];
+  if (col === undefined) {
+    col = sh.getLastColumn();
+    sh.getRange(1, col + 1).setValue('Địa bàn');
+  }
+  const unitIdx = map[normalize('Tên đơn vị')];
+  let filled = 0;
+  for (let r = 1; r < values.length; r++) {
+    const cur = col < values[r].length ? String(values[r][col] || '').trim() : '';
+    if (!cur && unitIdx !== undefined && values[r][unitIdx]) {
+      sh.getRange(r + 1, col + 1).setValue(String(values[r][unitIdx]).trim());
+      filled++;
+    }
+  }
+  SpreadsheetApp.flush();
+  Logger.log('Cột Địa bàn ở vị trí ' + (col + 1) + '. Đã điền sẵn ' + filled + ' dòng.');
+  return 'OK';
 }
