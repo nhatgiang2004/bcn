@@ -12,7 +12,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V450';
+const APP_VERSION = 'V451';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2881,6 +2881,7 @@ function buildRaQuanServiceKind_() {
  *   lần xem báo cáo kế tiếp tự dựng lại TONGHOP một lần.
  * - Chạy tay: rebuildTongHop()  (VD sau khi dán dữ liệu hàng loạt vào BAO_CAO).
  */
+const TONGHOP_LOGIC = 'V451'; // đổi khi thay cách tổng hợp => TONGHOP tự dựng lại
 const TONGHOP_HEADERS = ['Ngày', 'Tên đơn vị', 'Tên đăng nhập', 'Họ tên', 'Bộ phận', 'Nhóm dịch vụ', 'Nhóm con', 'Loại', 'Số lượng', 'Số tiền'];
 
 function markTongHopDirty_() {
@@ -2888,7 +2889,10 @@ function markTongHopDirty_() {
 }
 
 function isTongHopDirty_() {
-  try { return PropertiesService.getScriptProperties().getProperty('TONGHOP_DIRTY') !== '0'; } catch (e) { return true; }
+  try {
+    const p = PropertiesService.getScriptProperties();
+    return p.getProperty('TONGHOP_DIRTY') !== '0' || p.getProperty('TONGHOP_LOGIC') !== TONGHOP_LOGIC;
+  } catch (e) { return true; }
 }
 
 /** Trigger đơn giản: sửa tay trên BAO_CAO / DICH_VU thì đánh dấu cần làm mới TONGHOP. */
@@ -2915,10 +2919,12 @@ function tongHopAggregate_(rows, headers, kindMap) {
     const tenDV = String(get(row, 'Tên dịch vụ') || '').trim();
     const maDV = String(get(row, 'Mã dịch vụ') || '').trim();
     const svc = kindMap[normalize(tenDV)] || kindMap[normalize(maDV)] || null;
-    const group = String(get(row, 'Nhóm dịch vụ') || '').trim() || (svc && svc.group) || '(Chưa phân loại)';
+    // V451: nhóm cha = cột "Nhóm dịch vụ", nhóm con = cột "Nhóm con" của DICH_VU (ưu tiên DICH_VU,
+    // chỉ dùng "Nhóm dịch vụ" ghi trong BAO_CAO khi dịch vụ không còn trong DICH_VU).
+    const group = (svc && svc.group) || String(get(row, 'Nhóm dịch vụ') || '').trim() || '(Chưa phân loại)';
     const renew = svc ? svc.renew : (isRenewalText_(tenDV) || isRenewalText_(maDV));
     const kind = renew ? 'Tái tục' : 'Tăng mới';
-    const sub = (svc && svc.group === group) ? (svc.sub || '') : '';
+    const sub = (svc && svc.group) ? (svc.sub || '') : '';
     const key = [d, normalize(unit), loginKey_(login) || normalize(name), normalize(group), normalize(sub), kind].join('|');
     if (!agg[key]) agg[key] = [d, unit, login, name, point, group, sub, kind, 0, 0];
     agg[key][8] += numberOrZero_(get(row, 'Số lượng'));
@@ -2958,6 +2964,7 @@ function rebuildTongHop() {
     SpreadsheetApp.flush();
     const p = PropertiesService.getScriptProperties();
     p.setProperty('TONGHOP_DIRTY', '0');
+    p.setProperty('TONGHOP_LOGIC', TONGHOP_LOGIC);
     p.setProperty('TONGHOP_BUILT', new Date().toISOString());
     return 'Đã dựng TONGHOP: ' + out.length + ' dòng (từ ' + Math.max(0, values.length - 1) + ' dòng BAO_CAO).';
   } finally {
