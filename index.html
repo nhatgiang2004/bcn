@@ -2161,7 +2161,15 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
           <label>Tiêu đề <input id="raQuanTitle" type="text" value="BẢNG TỔNG HỢP KẾT QUẢ RA QUÂN"></label>
           <label class="rq-check"><input id="raQuanOnlyActive" type="checkbox"> Chỉ nhân viên có phát sinh</label>
         </div>
-        <div id="raQuanGroupWrap" class="rq-groups hidden"><span>Nhóm dịch vụ:</span><span id="raQuanGroups"></span></div>
+        <div id="raQuanGroupWrap" class="rq-pick hidden">
+          <div class="rq-pick-head">
+            <span class="rq-pick-title">Chọn nhóm dịch vụ / nhóm con đưa vào báo cáo</span>
+            <span id="raQuanPickCount" class="rq-pick-count"></span>
+            <button type="button" id="raQuanPickAll" class="rq-pick-btn">Chọn tất cả</button>
+            <button type="button" id="raQuanPickNone" class="rq-pick-btn">Bỏ chọn</button>
+          </div>
+          <div id="raQuanGroups" class="rq-pick-grid"></div>
+        </div>
         <div id="raQuanMsg" class="msg"></div>
         <div class="rq-scroll"><div id="raQuanPrint"></div></div>
       </div>
@@ -9168,6 +9176,7 @@ function getDirectDepartmentOnly(item){
   /* V448: chọn theo Nhóm dịch vụ và từng Nhóm con. RQ_COLS_SEL = danh sách key cột được chọn (null = tất cả). */
   var RQ_COLS_SEL=null;
   function renderGroupPicker_(all, allCols){
+    /* V450: mỗi nhóm dịch vụ là một khung riêng; nhóm con là các ô chọn bên dưới. */
     var wrap=el('raQuanGroupWrap'), box=el('raQuanGroups');
     allCols=Array.isArray(allCols)&&allCols.length?allCols:(all||[]).map(function(g){return {key:g+'||',group:g,sub:''};});
     if(!allCols.length){ wrap.classList.add('hidden'); box.innerHTML=''; return; }
@@ -9175,30 +9184,36 @@ function getDirectDepartmentOnly(item){
     var runs=[];
     allCols.forEach(function(c){ var l=runs[runs.length-1]; if(l&&l.group===c.group) l.cols.push(c); else runs.push({group:c.group,cols:[c]}); });
     function on(k){ return !RQ_COLS_SEL||RQ_COLS_SEL.indexOf(k)>=0; }
-    box.innerHTML=runs.map(function(run){
+    box.innerHTML=runs.map(function(run,ri){
       var hasSub=run.cols.some(function(c){return c.sub;});
-      var allOn=run.cols.every(function(c){return on(c.key);}), someOn=run.cols.some(function(c){return on(c.key);});
-      var g='<label class="rq-g"><input type="checkbox" data-group="'+escapeHtml(run.group)+'"'+(allOn?' checked':'')+(someOn&&!allOn?' data-mixed="1"':'')+'> <b>'+escapeHtml(run.group)+'</b></label>';
-      if(!hasSub) return '<span class="rq-gbox">'+g.replace('data-group=','data-key="'+escapeHtml(run.cols[0].key)+'" data-group=')+'</span>';
-      return '<span class="rq-gbox">'+g+'<span class="rq-subs">'+run.cols.map(function(c){
-        return '<label><input type="checkbox" data-key="'+escapeHtml(c.key)+'"'+(on(c.key)?' checked':'')+'> '+escapeHtml(c.sub)+'</label>';
-      }).join('')+'</span></span>';
+      var n=run.cols.filter(function(c){return on(c.key);}).length;
+      var head='<label class="rq-card-head"><input type="checkbox" data-group="'+ri+'"'+(n===run.cols.length?' checked':'')+(n&&n<run.cols.length?' data-mixed="1"':'')+
+        (hasSub?'':' data-key="'+escapeHtml(run.cols[0].key)+'"')+'><span>'+escapeHtml(run.group)+'</span>'+
+        (hasSub?'<em>'+n+'/'+run.cols.length+'</em>':'')+'</label>';
+      var body=hasSub?'<div class="rq-card-body">'+run.cols.map(function(c){
+        return '<label class="rq-chip'+(on(c.key)?' on':'')+'"><input type="checkbox" data-key="'+escapeHtml(c.key)+'"'+(on(c.key)?' checked':'')+'>'+escapeHtml(c.sub)+'</label>';
+      }).join('')+'</div>':'<div class="rq-card-body rq-card-empty">Không có nhóm con</div>';
+      return '<div class="rq-card'+(n?'':' off')+'" data-run="'+ri+'">'+head+body+'</div>';
     }).join('');
     box.querySelectorAll('input[data-mixed]').forEach(function(x){ x.indeterminate=true; });
+    var total=allCols.length, chosen=allCols.filter(function(c){return on(c.key);}).length;
+    var cnt=el('raQuanPickCount'); if(cnt) cnt.textContent='Đã chọn '+chosen+'/'+total;
     function collect(){
       var keys=[]; box.querySelectorAll('input[data-key]').forEach(function(x){ if(x.checked) keys.push(x.getAttribute('data-key')); });
-      RQ_COLS_SEL=keys.length===allCols.length?null:keys;
-      if(!keys.length){ showMsg('raQuanMsg','Chọn ít nhất một nhóm dịch vụ / nhóm con.','warning'); return; }
+      if(!keys.length){ showMsg('raQuanMsg','Chọn ít nhất một nhóm dịch vụ / nhóm con.','warning'); RQ_COLS_SEL=[]; renderGroupPicker_(all,allCols); return; }
+      RQ_COLS_SEL=keys.length===total?null:keys;
       load_();
     }
     box.querySelectorAll('input[data-group]:not([data-key])').forEach(function(gx){
       gx.addEventListener('change',function(){
-        var grp=gx.closest('.rq-gbox');
-        grp.querySelectorAll('input[data-key]').forEach(function(x){ x.checked=gx.checked; });
+        gx.closest('.rq-card').querySelectorAll('input[data-key]').forEach(function(x){ x.checked=gx.checked; });
         collect();
       });
     });
     box.querySelectorAll('input[data-key]').forEach(function(x){ x.addEventListener('change',collect); });
+    var a=el('raQuanPickAll'), z=el('raQuanPickNone');
+    if(a) a.onclick=function(){ RQ_COLS_SEL=null; load_(); };
+    if(z) z.onclick=function(){ RQ_COLS_SEL=[]; renderGroupPicker_(all,allCols); showMsg('raQuanMsg','Đã bỏ chọn tất cả. Tích các nhóm / nhóm con cần đưa vào báo cáo.','warning'); };
   }
 
   function buildHtml_(d){
@@ -9440,7 +9455,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V449";
+window.BCN_APP_VERSION = "V450";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -9513,6 +9528,30 @@ window.BCN_APP_VERSION = "V449";
 #tabRaQuan .rq-gbox .rq-g{margin-right:4px!important}
 #tabRaQuan .rq-subs{display:inline-flex;flex-wrap:wrap;gap:4px 12px;padding-left:10px;border-left:1px solid var(--line,#e2e8f0)}
 #tabRaQuan .rq-subs label{margin:0!important;font-weight:500}
+</style>
+
+<style id="v450-chon-theo-nhom">
+#tabRaQuan .rq-pick{margin:8px 0 12px;padding:12px 14px;border:1px solid var(--line,#e2e8f0);border-radius:14px;background:#f8fafc}
+#tabRaQuan .rq-pick-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+#tabRaQuan .rq-pick-title{font-weight:700;color:#0f172a;font-size:13.5px}
+#tabRaQuan .rq-pick-count{font-size:12.5px;color:#0b5cad;font-weight:700;background:#e0edfb;border-radius:999px;padding:2px 10px}
+#tabRaQuan .rq-pick-btn{margin-left:auto;min-height:30px!important;padding:0 12px!important;border-radius:8px!important;border:1px solid #cbd5e1!important;
+  background:#fff!important;color:#334155!important;font-size:12.5px!important;font-weight:600!important;min-width:0!important;cursor:pointer}
+#tabRaQuan .rq-pick-btn + .rq-pick-btn{margin-left:0}
+#tabRaQuan .rq-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+#tabRaQuan .rq-card{background:#fff;border:1px solid #dbe3ec;border-left:4px solid #0b5cad;border-radius:12px;padding:10px 12px;min-width:0}
+#tabRaQuan .rq-card.off{border-left-color:#cbd5e1;opacity:.75}
+#tabRaQuan .rq-card-head{display:flex!important;align-items:center;gap:8px;margin:0 0 8px!important;font-weight:700!important;color:#0f172a;cursor:pointer}
+#tabRaQuan .rq-card-head span{flex:1;min-width:0;overflow-wrap:anywhere}
+#tabRaQuan .rq-card-head em{font-style:normal;font-size:12px;color:#64748b;font-weight:600}
+#tabRaQuan .rq-card-body{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px dashed #e2e8f0}
+#tabRaQuan .rq-card-empty{font-size:12px;color:#94a3b8}
+#tabRaQuan .rq-chip{display:inline-flex!important;align-items:center;gap:6px;margin:0!important;padding:5px 10px;border-radius:999px;
+  border:1px solid #cbd5e1;background:#fff;font-size:12.5px;font-weight:600!important;color:#475569;cursor:pointer;user-select:none}
+#tabRaQuan .rq-chip.on{background:#e0edfb;border-color:#93c5fd;color:#0b4a87}
+#tabRaQuan .rq-pick input[type=checkbox]{width:16px!important;height:16px!important;min-height:0!important;margin:0!important;accent-color:#0b5cad;flex:0 0 auto}
+body.ui-mobile #tabRaQuan .rq-pick-grid{grid-template-columns:1fr}
+body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
 </style>
 </body>
 </html>
