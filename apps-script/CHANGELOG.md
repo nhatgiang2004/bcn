@@ -32,3 +32,8 @@ Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án App
 ## Trang mở app – vào thẳng web app (theo file mẫu)
 - `index.html` viết lại theo mẫu: web app nhúng toàn màn hình ngay khi mở, có màn hình chờ;
   sau 12 giây chưa tải xong thì hiện nút "Mở trực tiếp".
+
+## V436 – Sửa lỗi "Không tìm thấy tệp HTML có tên index"
+- `doGet()` tự tìm file giao diện theo các tên `Index`, `index`, `Index.html`, `index.html`;
+  nếu không có file nào thì hiện hướng dẫn thay vì báo lỗi.
+- Thêm thẻ viewport cho giao diện trên điện thoại.

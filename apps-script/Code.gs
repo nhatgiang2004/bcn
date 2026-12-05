@@ -11,8 +11,24 @@ const CONFIG = {
 };
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
+  // V436: chấp nhận file giao diện đặt tên Index / index / Index.html / index.html.
+  const names = ['Index', 'index', 'Index.html', 'index.html'];
+  let output = null;
+  for (let i = 0; i < names.length && !output; i++) {
+    try { output = HtmlService.createHtmlOutputFromFile(names[i]); } catch (e) {}
+  }
+  if (!output) {
+    return HtmlService.createHtmlOutput(
+      '<div style="font-family:Arial;padding:24px;line-height:1.6">' +
+      '<h3>Thiếu file giao diện</h3>' +
+      'Dự án Apps Script chưa có file HTML tên <b>Index</b>.<br>' +
+      'Vào trình soạn thảo Apps Script → dấu + cạnh "Tệp" → <b>HTML</b> → đặt tên <b>Index</b> ' +
+      '(không gõ đuôi .html), dán nội dung file Index.html, lưu và Deploy bản mới.</div>'
+    ).setTitle('Báo cáo số liệu bán hàng');
+  }
+  return output
     .setTitle('Báo cáo số liệu bán hàng')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
