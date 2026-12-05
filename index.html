@@ -71,13 +71,27 @@
     } else {
       const url = APP_URL + (APP_URL.includes("?") ? "&" : "?") + "_v=" + Date.now();
       direct.href = url;
-      /* Trang đăng nhập hiện ngay trong khung, địa chỉ vẫn là link GitHub nên icon trên màn hình chính giữ nguyên */
-      frame.addEventListener("load", function () { setTimeout(function () { splash.classList.add("hide"); }, 400); });
+      /* Web app (bản V437 trở lên) báo "đã chạy" bằng postMessage.
+         Nếu Google từ chối hiện trong khung (thiếu ALLOWALL hoặc quyền truy cập chưa là "Bất kỳ ai")
+         thì không có tín hiệu: tự chuyển sang mở trực tiếp link Apps Script. */
+      let ready = false;
+      function goDirect() { if (!ready) window.location.replace(url); }
+      window.addEventListener("message", function (e) {
+        const fromGoogle = /(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin || "");
+        if (!fromGoogle || !e.data || e.data.bcn !== "ready" || ready) return;
+        ready = true;
+        splash.classList.add("hide");
+      });
+      frame.addEventListener("load", function () {
+        msg.textContent = "Đang kiểm tra kết nối…";
+        setTimeout(goDirect, 8000);
+      });
       frame.src = url;
-      /* Mạng chậm hoặc trình duyệt chặn khung: hiện nút mở trực tiếp */
+      /* Mạng quá chậm: hiện nút mở trực tiếp, sau 25 giây tự chuyển */
       setTimeout(function () {
-        if (!splash.classList.contains("hide")) { splash.classList.add("slow"); msg.textContent = "Mạng chậm? Bấm để mở trực tiếp."; }
+        if (!ready) { splash.classList.add("slow"); msg.textContent = "Mạng chậm? Bấm để mở trực tiếp."; }
       }, 12000);
+      setTimeout(goDirect, 25000);
     }
   </script>
 </body>

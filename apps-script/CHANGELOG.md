@@ -37,3 +37,8 @@ Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án App
 - `doGet()` tự tìm file giao diện theo các tên `Index`, `index`, `Index.html`, `index.html`;
   nếu không có file nào thì hiện hướng dẫn thay vì báo lỗi.
 - Thêm thẻ viewport cho giao diện trên điện thoại.
+
+## V437 – Trang mở app không bị "script.google.com đã từ chối kết nối"
+- `apps-script/Index.html`: web app gửi tín hiệu `postMessage({bcn:'ready'})` cho trang mở app.
+- `index.html`: chỉ ẩn màn hình chờ khi nhận tín hiệu; nếu 8 giây sau khi khung tải xong vẫn không có
+  (Google từ chối nhúng) thì tự chuyển sang mở trực tiếp link Apps Script.
