@@ -13,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V454';
+const APP_VERSION = 'V455';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -3307,6 +3307,7 @@ function getMenuConfig(token) {
     out.push({
       order: Number(r[ix('Thứ tự')]) || (1000 + i),
       id: id,
+      name: ix('Tên menu') === undefined ? '' : String(r[ix('Tên menu')] || '').trim(),
       label: ix('Tên hiển thị') === undefined ? '' : String(r[ix('Tên hiển thị')] || '').trim(),
       parent: ix('Menu cha') === undefined ? '' : String(r[ix('Menu cha')] || '').trim(),
       show: !(show === 'khong' || show === 'an' || show === 'false' || show === '0')
@@ -3314,4 +3315,28 @@ function getMenuConfig(token) {
   }
   out.sort(function (a, b) { return a.order - b.order; });
   return out;
+}
+
+
+/** V455: ADMIN lưu cấu hình menu từ tab "Khai báo menu" (Tham số). Ghi đè sheet MENU. */
+function saveMenuConfig(token, list) {
+  requireAdmin_(token);
+  if (!Array.isArray(list) || !list.length) throw new Error('Danh sách menu trống.');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.MENU_SHEET);
+  if (!sh) { taoSheetMenu(); sh = ss.getSheetByName(CONFIG.MENU_SHEET); }
+  const rows = list.map(function (it, i) {
+    const id = String(it.id || '').trim();
+    if (!/^[A-Za-z0-9_]+$/.test(id)) throw new Error('Mã menu không hợp lệ: ' + id);
+    return [Number(it.order) || (i + 1), id, String(it.name || '').trim(), String(it.label || '').trim(),
+      String(it.parent || '').trim(), it.show === false ? 'Không' : 'Có'];
+  }).sort(function (a, b) { return a[0] - b[0]; });
+  sh.clear();
+  sh.getRange(1, 1, 1, MENU_HEADERS.length).setValues([MENU_HEADERS]).setFontWeight('bold').setBackground('#dbeafe');
+  sh.getRange(2, 1, rows.length, MENU_HEADERS.length).setValues(rows);
+  sh.setFrozenRows(1);
+  sh.getRange(2, 6, rows.length, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Có', 'Không'], true).build());
+  SpreadsheetApp.flush();
+  return getMenuConfig(token);
 }
