@@ -24223,6 +24223,9 @@ body.desktop-phone-preview #mobileBottomNav > button:not(.v404-role-hidden):not(
 #raQuanPrint table.rq-table{border-collapse:collapse;width:100%;font-size:13px}
 #raQuanPrint .rq-table th,#raQuanPrint .rq-table td{border:1px solid #000;padding:3px 6px;background:#fff;color:#000}
 #raQuanPrint .rq-table th{font-weight:700;text-align:center;vertical-align:middle;white-space:nowrap}
+#raQuanPrint .rq-table th.rq-stt{line-height:1.15;width:34px}
+#raQuanPrint .rq-table td.name{overflow:hidden;text-overflow:clip}
+#raQuanPrint table.rq-table{border:2px solid #000}
 #raQuanPrint .rq-table td.n{text-align:right;white-space:nowrap}
 #raQuanPrint .rq-table td.c{text-align:center}
 #raQuanPrint .rq-table td.name{white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
@@ -24294,7 +24297,7 @@ body.desktop-phone-preview #mobileBottomNav > button:not(.v404-role-hidden):not(
 
     var gc=groups.length;
     h+='<table class="rq-table"><thead>';
-    h+='<tr><th rowspan="4">STT</th><th rowspan="4">Tên Nhân viên</th>'+
+    h+='<tr><th rowspan="4" class="rq-stt">S<br>T<br>T</th><th rowspan="4">Tên Nhân viên</th>'+
        (gc?'<th colspan="'+(gc*4)+'">Số người phát triển được</th>':'')+
        '<th colspan="4" rowspan="2">Tổng cộng</th><th rowspan="4">Địa bàn</th></tr>';
     h+='<tr>'+groups.map(function(g){return '<th colspan="4">'+escapeHtml(g)+'</th>';}).join('')+'</tr>';
@@ -24311,8 +24314,13 @@ body.desktop-phone-preview #mobileBottomNav > button:not(.v404-role-hidden):not(
       r+='<td class="n">'+num(tot.nq)+'</td><td class="n">'+num(tot.nm)+'</td><td class="n">'+num(tot.rq)+'</td><td class="n">'+num(tot.rm)+'</td><td></td></tr>';
       return r;
     }
-    var units={}; rows.forEach(function(r){ units[r.donVi]=1; });
-    var multiUnit=Object.keys(units).length>1;
+    // V440: thứ tự theo danh sách người dùng (máy chủ gửi unitOrd/ord), không có dòng cộng theo đơn vị
+    rows=rows.slice().sort(function(a,b){
+      if(a.unitOrd!=null&&b.unitOrd!=null&&a.unitOrd!==b.unitOrd) return a.unitOrd-b.unitOrd;
+      if(a.ord!=null&&b.ord!=null) return a.ord-b.ord;
+      return 0;
+    });
+    var multiUnit=false;
     var grand={}, grandT=zero(), uG=null, uT=null, curUnit=null, stt=0;
     groups.forEach(function(g){ grand[g]=zero(); });
 
@@ -24340,9 +24348,6 @@ body.desktop-phone-preview #mobileBottomNav > button:not(.v404-role-hidden):not(
     h+=sumRow_('TỔNG CỘNG','rq-total',grand,grandT);
     h+='</tbody></table>';
 
-    var now=new Date();
-    h+='<div class="rq-sign"><div><b>NGƯỜI LẬP BIỂU</b></div>'+
-       '<div><i>Ngày '+now.getDate()+' tháng '+(now.getMonth()+1)+' năm '+now.getFullYear()+'</i><b>LÃNH ĐẠO ĐƠN VỊ</b></div></div>';
     return h;
   }
 
