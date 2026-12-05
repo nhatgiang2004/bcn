@@ -22,10 +22,13 @@
     if (window.google && window.google.script && window.google.script.run) return; // đang chạy trong Apps Script
     var URL_ = window.BCN_APP_URL;
     function call(fn, args) {
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      if (ctl) setTimeout(function () { ctl.abort(); }, 90000);
       return fetch(URL_, {
         method: 'POST',
         redirect: 'follow',
-        body: JSON.stringify({ fn: fn, args: args })
+        body: JSON.stringify({ fn: fn, args: args }),
+        signal: ctl ? ctl.signal : undefined
       }).then(function (r) {
         if (!r.ok) throw new Error('Máy chủ trả lỗi HTTP ' + r.status);
         return r.text();
@@ -37,6 +40,7 @@
         if (!d.ok) throw new Error(d.error || 'Lỗi máy chủ');
         return d.result;
       }, function (err) {
+        if (err && err.name === 'AbortError') throw new Error('Máy chủ không phản hồi (quá 90 giây). Thử lại sau.');
         if (err && /Failed to fetch|NetworkError|Load failed/i.test(err.message || '')) {
           throw new Error('Không kết nối được máy chủ. Kiểm tra mạng hoặc quyền truy cập Apps Script ("Bất kỳ ai").');
         }
@@ -9466,7 +9470,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V455";
+window.BCN_APP_VERSION = "V456";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -9496,11 +9500,12 @@ window.BCN_APP_VERSION = "V455";
     if(asked||typeof TOKEN==='undefined'||!TOKEN) return;
     asked=true;
     try{
+      if(typeof google.script.run.getAppVersion!=='function'){ serverV='?'; paint(); return; }
       google.script.run
         .withSuccessHandler(function(v){ serverV=String(v||'?'); paint(); })
         .withFailureHandler(function(){ serverV='?'; paint(); })
         .getAppVersion();
-    }catch(e){}
+    }catch(e){ serverV='?'; paint(); }
   }
   /* Kiểm tra bản mới trên GitHub Pages */
   function checkUpdate(){
@@ -9699,6 +9704,7 @@ body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
     if(fetched||typeof TOKEN==='undefined'||!TOKEN) return;
     fetched=true;
     try{
+      if(typeof google.script.run.getMenuConfig!=='function') return;
       google.script.run
         .withSuccessHandler(function(list){
           if(Array.isArray(list)&&list.length){ cfg=list; try{ localStorage.setItem(CACHE,JSON.stringify(list)); }catch(e){} apply(cfg); }
@@ -9843,7 +9849,14 @@ body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
     });
   }
 
+  /* V456: khi chạy trong Apps Script mà bản triển khai chưa có hàm, google.script.run.<hàm> không tồn tại
+     => trước đây bị đứng ở "Đang lưu...". Kiểm tra trước và báo rõ. */
+  function hasFn(fn){
+    try{ return !!(google&&google.script&&google.script.run&&typeof google.script.run[fn]==='function'); }catch(e){ return false; }
+  }
+  var OLD_SERVER='Máy chủ Apps Script chưa cập nhật bản V455 trở lên. Dán Code.gs mới, Lưu, rồi Triển khai → Phiên bản mới.';
   function load(){
+    if(!hasFn('getMenuConfig')){ showMsg('menuCfgMsg',OLD_SERVER,'error'); return; }
     showMsg('menuCfgMsg','Đang tải cấu hình menu...','warning');
     google.script.run
       .withSuccessHandler(function(list){ MC=(list||[]).map(function(m){ return {order:m.order,id:m.id,name:m.name||'',label:m.label||'',parent:m.parent||'',show:m.show!==false}; }); render(); hideMsg('menuCfgMsg'); })
@@ -9852,15 +9865,19 @@ body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
   }
 
   function save(){
-    var b=el('menuCfgSave'); b.disabled=true;
+    var b=el('menuCfgSave');
+    if(!hasFn('saveMenuConfig')){ showMsg('menuCfgMsg',OLD_SERVER,'error'); return; }
+    b.disabled=true;
     showMsg('menuCfgMsg','Đang lưu vào sheet MENU...','warning');
+    var timer=setTimeout(function(){ b.disabled=false; showMsg('menuCfgMsg','Máy chủ không phản hồi sau 60 giây. Kiểm tra mạng hoặc bản triển khai Apps Script rồi thử lại.','error'); },60000);
     google.script.run
       .withSuccessHandler(function(list){
+        clearTimeout(timer);
         b.disabled=false; showMsg('menuCfgMsg','Đã lưu. Menu bên trái đã được cập nhật.','success');
         if(Array.isArray(list)){ MC=list.map(function(m){ return {order:m.order,id:m.id,name:m.name||'',label:m.label||'',parent:m.parent||'',show:m.show!==false}; }); render();
           if(window.bcnApplyMenu) window.bcnApplyMenu(list); }
       })
-      .withFailureHandler(function(e){ b.disabled=false; showMsg('menuCfgMsg',(e&&e.message)||'Không lưu được.','error'); })
+      .withFailureHandler(function(e){ clearTimeout(timer); b.disabled=false; showMsg('menuCfgMsg',(e&&e.message)||'Không lưu được.','error'); })
       .saveMenuConfig(TOKEN,MC);
   }
 
