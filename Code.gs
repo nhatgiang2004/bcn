@@ -12,7 +12,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V446';
+const APP_VERSION = 'V447';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2836,6 +2836,8 @@ function buildRaQuanServiceKind_() {
   const out = {};
   // V441: danh sách tất cả nhóm dịch vụ theo thứ tự trong sheet DICH_VU
   Object.defineProperty(out, '__groups', { value: [], enumerable: false });
+  // V447: nhóm con theo từng nhóm, đúng thứ tự trong DICH_VU
+  Object.defineProperty(out, '__subs', { value: {}, enumerable: false });
   const sh = getSheetOrThrow(CONFIG.SERVICE_SHEET);
   const values = sh.getDataRange().getValues();
   if (values.length < 2) return out;
@@ -2844,6 +2846,7 @@ function buildRaQuanServiceKind_() {
   const tenIdx = findFirst(map, ['Tên dịch vụ', 'Dịch vụ']);
   const nhomIdx = findFirst(map, ['Nhóm dịch vụ']);
   const kindIdx = findFirst(map, ['Phân loại', 'Loại phát triển', 'Hình thức']);
+  const subIdx = findFirst(map, ['Nhóm con', 'Nhóm dịch vụ con', 'Nhóm phụ']);
   for (let i = 1; i < values.length; i++) {
     const r = values[i];
     const ten = tenIdx >= 0 ? String(r[tenIdx] || '').trim() : '';
@@ -2851,8 +2854,13 @@ function buildRaQuanServiceKind_() {
     if (!ten && !ma) continue;
     const kindText = kindIdx >= 0 ? String(r[kindIdx] || '').trim() : '';
     const renew = kindText ? isRenewalText_(kindText) : (isRenewalText_(ten) || isRenewalText_(ma));
-    const item = { group: nhomIdx >= 0 ? String(r[nhomIdx] || '').trim() : '', renew: renew };
+    const item = { group: nhomIdx >= 0 ? String(r[nhomIdx] || '').trim() : '',
+      sub: subIdx >= 0 ? String(r[subIdx] || '').trim() : '', renew: renew };
     if (item.group && out.__groups.indexOf(item.group) < 0) out.__groups.push(item.group);
+    if (item.group) {
+      const list = out.__subs[item.group] || (out.__subs[item.group] = []);
+      if (list.indexOf(item.sub) < 0) list.push(item.sub);
+    }
     if (ten) out[normalize(ten)] = item;
     if (ma) out[normalize(ma)] = item;
   }
@@ -2866,7 +2874,7 @@ function buildRaQuanServiceKind_() {
  *   lần xem báo cáo kế tiếp tự dựng lại TONGHOP một lần.
  * - Chạy tay: rebuildTongHop()  (VD sau khi dán dữ liệu hàng loạt vào BAO_CAO).
  */
-const TONGHOP_HEADERS = ['Ngày', 'Tên đơn vị', 'Tên đăng nhập', 'Họ tên', 'Bộ phận', 'Nhóm dịch vụ', 'Loại', 'Số lượng', 'Số tiền'];
+const TONGHOP_HEADERS = ['Ngày', 'Tên đơn vị', 'Tên đăng nhập', 'Họ tên', 'Bộ phận', 'Nhóm dịch vụ', 'Nhóm con', 'Loại', 'Số lượng', 'Số tiền'];
 
 function markTongHopDirty_() {
   try { PropertiesService.getScriptProperties().setProperty('TONGHOP_DIRTY', '1'); } catch (e) {}
@@ -2903,10 +2911,11 @@ function tongHopAggregate_(rows, headers, kindMap) {
     const group = String(get(row, 'Nhóm dịch vụ') || '').trim() || (svc && svc.group) || '(Chưa phân loại)';
     const renew = svc ? svc.renew : (isRenewalText_(tenDV) || isRenewalText_(maDV));
     const kind = renew ? 'Tái tục' : 'Tăng mới';
-    const key = [d, normalize(unit), loginKey_(login) || normalize(name), normalize(group), kind].join('|');
-    if (!agg[key]) agg[key] = [d, unit, login, name, point, group, kind, 0, 0];
-    agg[key][7] += numberOrZero_(get(row, 'Số lượng'));
-    agg[key][8] += numberOrZero_(get(row, 'Doanh số'));
+    const sub = (svc && svc.group === group) ? (svc.sub || '') : '';
+    const key = [d, normalize(unit), loginKey_(login) || normalize(name), normalize(group), normalize(sub), kind].join('|');
+    if (!agg[key]) agg[key] = [d, unit, login, name, point, group, sub, kind, 0, 0];
+    agg[key][8] += numberOrZero_(get(row, 'Số lượng'));
+    agg[key][9] += numberOrZero_(get(row, 'Doanh số'));
   });
   return Object.keys(agg).map(function (k) { return agg[k]; });
 }
@@ -2937,7 +2946,7 @@ function rebuildTongHop() {
     if (out.length) {
       sh.getRange(2, 3, out.length, 1).setNumberFormat('@');           // giữ số 0 đầu tên đăng nhập
       sh.getRange(2, 1, out.length, TONGHOP_HEADERS.length).setValues(out);
-      sh.getRange(2, 8, out.length, 2).setNumberFormat('#,##0');
+      sh.getRange(2, 9, out.length, 2).setNumberFormat('#,##0');
     }
     SpreadsheetApp.flush();
     const p = PropertiesService.getScriptProperties();
@@ -2954,7 +2963,10 @@ function tongHopAppend_(rows, headers) {
   if (!rows || !rows.length) return;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(CONFIG.TONGHOP_SHEET);
-  if (!sh || isTongHopDirty_()) { markTongHopDirty_(); return; }
+  if (!sh || isTongHopDirty_() ||
+      sh.getRange(1, 1, 1, TONGHOP_HEADERS.length).getValues()[0].join('|') !== TONGHOP_HEADERS.join('|')) {
+    markTongHopDirty_(); return;
+  }
   const out = tongHopAggregate_(rows, headers, buildRaQuanServiceKind_());
   if (!out.length) return;
   const start = sh.getLastRow() + 1;
@@ -2965,7 +2977,9 @@ function tongHopAppend_(rows, headers) {
 /** Đọc TONGHOP (tự dựng lại nếu đang đánh dấu cần làm mới). */
 function readTongHop_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss.getSheetByName(CONFIG.TONGHOP_SHEET) || isTongHopDirty_()) rebuildTongHop();
+  let th = ss.getSheetByName(CONFIG.TONGHOP_SHEET);
+  const head = th ? th.getRange(1, 1, 1, TONGHOP_HEADERS.length).getValues()[0].join('|') : '';
+  if (!th || isTongHopDirty_() || head !== TONGHOP_HEADERS.join('|')) rebuildTongHop(); // đổi cấu trúc => dựng lại
   const v = ss.getSheetByName(CONFIG.TONGHOP_SHEET).getDataRange().getValues();
   return v.length > 1 ? v.slice(1) : [];
 }
@@ -3029,6 +3043,7 @@ function getRaQuanReport(token, filters) {
   // ---- 2. Số liệu từ TONGHOP, đối chiếu từng dòng với NGUOI_DUNG ----
   const emps = {};
   const groupTotals = {};
+  const seenSubs = {};
   const ensureEmp = function (key, base) {
     if (!emps[key]) emps[key] = Object.assign({ cells: {} }, base);
     return emps[key];
@@ -3049,12 +3064,16 @@ function getRaQuanReport(token, filters) {
       ? { hoTen: p.hoTen || name || login, boPhan: p.boPhan, donVi: p.donVi || rowUnit, diaBan: p.diaBan || p.donVi || rowUnit, seq: p.seq }
       : { hoTen: name || login || '(Không rõ)', boPhan: String(r[4] || '').trim(), donVi: rowUnit, diaBan: rowUnit, seq: 1e9 + seq++ });
     const group = String(r[5] || '').trim() || '(Chưa phân loại)';
-    const renew = String(r[6] || '') === 'Tái tục';
-    const qty = numberOrZero_(r[7]), money = numberOrZero_(r[8]);
-    if (!e.cells[group]) e.cells[group] = { nq: 0, nm: 0, rq: 0, rm: 0 };
-    if (renew) { e.cells[group].rq += qty; e.cells[group].rm += money; }
-    else { e.cells[group].nq += qty; e.cells[group].nm += money; }
+    const sub = String(r[6] || '').trim();
+    const renew = String(r[7] || '') === 'Tái tục';
+    const qty = numberOrZero_(r[8]), money = numberOrZero_(r[9]);
+    const ck = group + '||' + sub;
+    if (!e.cells[ck]) e.cells[ck] = { nq: 0, nm: 0, rq: 0, rm: 0 };
+    if (renew) { e.cells[ck].rq += qty; e.cells[ck].rm += money; }
+    else { e.cells[ck].nq += qty; e.cells[ck].nm += money; }
     groupTotals[group] = (groupTotals[group] || 0) + money;
+    if (!seenSubs[group]) seenSubs[group] = [];
+    if (seenSubs[group].indexOf(sub) < 0) seenSubs[group].push(sub);
   });
 
   // Nhân viên đang hoạt động chưa có số liệu vẫn hiện (trừ khi chọn "Chỉ nhân viên có phát sinh")
@@ -3075,6 +3094,18 @@ function getRaQuanReport(token, filters) {
   const wanted = Array.isArray(filters.groups) ? filters.groups.map(function (g) { return normalize(g); }).filter(Boolean) : [];
   if (wanted.length) groups = groups.filter(function (g) { return wanted.indexOf(normalize(g)) >= 0; });
 
+  // Cột báo cáo = (Nhóm dịch vụ, Nhóm con) theo thứ tự DICH_VU, thêm nhóm con chỉ có trong số liệu.
+  const cols = [];
+  groups.forEach(function (g) {
+    const subs = (kindMap.__subs[g] || []).slice();
+    (seenSubs[g] || []).forEach(function (x) { if (subs.indexOf(x) < 0) subs.push(x); });
+    if (!subs.length) subs.push('');
+    // Có nhóm con thì bỏ cột "trống nhóm con" nếu không có số liệu
+    const named = subs.filter(function (x) { return x; });
+    const useSubs = named.length ? subs.filter(function (x) { return x || (seenSubs[g] || []).indexOf('') >= 0; }) : [''];
+    useSubs.forEach(function (x) { cols.push({ key: g + '||' + x, group: g, sub: x || (named.length ? '(Khác)' : '') }); });
+  });
+
   // ---- 4. Dòng báo cáo, gom theo Địa bàn (thứ tự xuất hiện trong NGUOI_DUNG) ----
   const list = Object.keys(emps).map(function (k) { return emps[k]; }).sort(function (a, b) { return a.seq - b.seq; });
   const areaOrder = {};
@@ -3082,9 +3113,9 @@ function getRaQuanReport(token, filters) {
   let rows = list.map(function (e, i) {
     const tot = { nq: 0, nm: 0, rq: 0, rm: 0 };
     const cells = {};
-    groups.forEach(function (g) {
-      const c = e.cells[g] || { nq: 0, nm: 0, rq: 0, rm: 0 };
-      cells[g] = c;
+    cols.forEach(function (col) {
+      const c = e.cells[col.key] || { nq: 0, nm: 0, rq: 0, rm: 0 };
+      cells[col.key] = c;
       tot.nq += c.nq; tot.nm += c.nm; tot.rq += c.rq; tot.rm += c.rm;
     });
     return { hoTen: e.hoTen, boPhan: e.boPhan, donVi: e.donVi, diaBan: e.diaBan, cells: cells, total: tot,
@@ -3096,7 +3127,7 @@ function getRaQuanReport(token, filters) {
   return {
     fromDate: fromKey, toDate: toKey,
     scopeUnit: reqUnit ? (unitNames[reqUnit] || user.donVi || '') : '',
-    groups: groups, allGroups: allGroups, rows: rows,
+    groups: groups, allGroups: allGroups, cols: cols, rows: rows,
     units: Object.keys(unitNames).map(function (k) { return unitNames[k]; })
       .sort(function (a, b) { return a.localeCompare(b, 'vi'); }),
     builtAt: PropertiesService.getScriptProperties().getProperty('TONGHOP_BUILT') || ''

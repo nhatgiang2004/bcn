@@ -9183,7 +9183,10 @@ function getDirectDepartmentOnly(item){
   }
 
   function buildHtml_(d){
-    var groups=d.groups||[], rows=d.rows||[];
+    /* V447: cột = (Nhóm dịch vụ, Nhóm con). Hàng 1 = Nhóm dịch vụ, Hàng 2 = Nhóm con. */
+    var rows=d.rows||[];
+    var cols=Array.isArray(d.cols)&&d.cols.length ? d.cols
+      : (d.groups||[]).map(function(g){ return {key:g,group:g,sub:''}; });
     var org=escapeHtml(el('raQuanOrg').value||''), title=escapeHtml(el('raQuanTitle').value||'');
     var h='';
     if(org) h+='<div class="rq-org">'+org+'</div>';
@@ -9191,59 +9194,56 @@ function getDirectDepartmentOnly(item){
     h+='<div class="rq-sub">Từ ngày: '+dmy(d.fromDate)+' - đến ngày: '+dmy(d.toDate)+'</div>';
     if(!rows.length){ return h+'<div class="rq-empty">Không có nhân viên / số liệu phù hợp.</div>'; }
 
-    var gc=groups.length;
+    // gom cột liên tiếp cùng nhóm
+    var runs=[];
+    cols.forEach(function(c){
+      var last=runs[runs.length-1];
+      if(last && last.group===c.group) last.cols.push(c); else runs.push({group:c.group,cols:[c]});
+    });
+    var r1='', r2='';
+    runs.forEach(function(run){
+      var hasSub=run.cols.some(function(c){ return c.sub; });
+      if(hasSub){
+        r1+='<th colspan="'+(run.cols.length*4)+'">'+escapeHtml(run.group)+'</th>';
+        run.cols.forEach(function(c){ r2+='<th colspan="4">'+escapeHtml(c.sub||run.group)+'</th>'; });
+      } else {
+        r1+='<th colspan="'+(run.cols.length*4)+'" rowspan="2">'+escapeHtml(run.group)+'</th>';
+      }
+    });
+    var cc=cols.length;
     h+='<table class="rq-table"><thead>';
-    h+='<tr><th rowspan="4" class="rq-stt">S<br>T<br>T</th><th rowspan="4">Tên Nhân viên</th>'+
-       (gc?'<th colspan="'+(gc*4)+'">Số người phát triển được</th>':'')+
+    h+='<tr><th rowspan="4" class="rq-stt">S<br>T<br>T</th><th rowspan="4">Tên Nhân viên</th>'+r1+
        '<th colspan="4" rowspan="2">Tổng cộng</th><th rowspan="4">Địa bàn</th></tr>';
-    h+='<tr>'+groups.map(function(g){return '<th colspan="4">'+escapeHtml(g)+'</th>';}).join('')+'</tr>';
-    h+='<tr>'+groups.map(function(){return '<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th>';}).join('')+
+    h+='<tr>'+r2+'</tr>';
+    h+='<tr>'+cols.map(function(){return '<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th>';}).join('')+
        '<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th></tr>';
-    var sub=''; for(var i=0;i<=gc;i++) sub+='<th>Số lg</th><th>Số tiền</th><th>Số lg</th><th>Số tiền</th>';
+    var sub=''; for(var i=0;i<=cc;i++) sub+='<th>Số lg</th><th>Số tiền</th><th>Số lg</th><th>Số tiền</th>';
     h+='<tr>'+sub+'</tr></thead><tbody>';
 
     function zero(){ return {nq:0,nm:0,rq:0,rm:0}; }
     function add(a,b){ a.nq+=b.nq; a.nm+=b.nm; a.rq+=b.rq; a.rm+=b.rm; }
-    function sumRow_(label,cls,gs,tot){
-      var r='<tr class="'+cls+'"><td></td><td>'+label+'</td>';
-      groups.forEach(function(g){ var c=gs[g]; r+='<td class="n">'+blank(c.nq)+'</td><td class="n">'+blank(c.nm)+'</td><td class="n">'+blank(c.rq)+'</td><td class="n">'+blank(c.rm)+'</td>'; });
-      r+='<td class="n">'+num(tot.nq)+'</td><td class="n">'+num(tot.nm)+'</td><td class="n">'+num(tot.rq)+'</td><td class="n">'+num(tot.rm)+'</td><td></td></tr>';
-      return r;
-    }
-    // V440: thứ tự theo danh sách người dùng (máy chủ gửi unitOrd/ord), không có dòng cộng theo đơn vị
+    function cells4(c){ return '<td class="n">'+blank(c.nq)+'</td><td class="n">'+blank(c.nm)+'</td><td class="n">'+blank(c.rq)+'</td><td class="n">'+blank(c.rm)+'</td>'; }
+    function tot4(t){ return '<td class="n">'+num(t.nq)+'</td><td class="n">'+num(t.nm)+'</td><td class="n">'+num(t.rq)+'</td><td class="n">'+num(t.rm)+'</td>'; }
+
     rows=rows.slice().sort(function(a,b){
       if(a.unitOrd!=null&&b.unitOrd!=null&&a.unitOrd!==b.unitOrd) return a.unitOrd-b.unitOrd;
       if(a.ord!=null&&b.ord!=null) return a.ord-b.ord;
       return 0;
     });
-    var multiUnit=false;
-    var grand={}, grandT=zero(), uG=null, uT=null, curUnit=null, stt=0;
-    groups.forEach(function(g){ grand[g]=zero(); });
-
-    function flushUnit_(){
-      if(multiUnit && curUnit!==null) h+=sumRow_('Cộng '+escapeHtml(curUnit||'(Không rõ)'),'rq-unit',uG,uT);
-    }
+    var grand={}, grandT=zero(), stt=0;
+    cols.forEach(function(c){ grand[c.key]=zero(); });
     rows.forEach(function(r){
-      if(r.donVi!==curUnit){
-        flushUnit_(); curUnit=r.donVi; uG={}; uT=zero();
-        groups.forEach(function(g){ uG[g]=zero(); });
-      }
       stt++;
       var name=r.hoTen+(r.boPhan?' - '+r.boPhan:'');
       h+='<tr><td class="c">'+stt+'</td><td class="name" title="'+escapeHtml(name)+'">'+escapeHtml(name)+'</td>';
-      groups.forEach(function(g){
-        var c=r.cells[g]||zero();
-        add(uG[g],c); add(grand[g],c);
-        h+='<td class="n">'+blank(c.nq)+'</td><td class="n">'+blank(c.nm)+'</td><td class="n">'+blank(c.rq)+'</td><td class="n">'+blank(c.rm)+'</td>';
-      });
-      add(uT,r.total); add(grandT,r.total);
-      h+='<td class="n">'+num(r.total.nq)+'</td><td class="n">'+num(r.total.nm)+'</td><td class="n">'+num(r.total.rq)+'</td><td class="n">'+num(r.total.rm)+'</td>';
-      h+='<td>'+escapeHtml(r.diaBan||r.donVi)+'</td></tr>';
+      cols.forEach(function(c){ var v=(r.cells&&r.cells[c.key])||zero(); add(grand[c.key],v); h+=cells4(v); });
+      add(grandT,r.total);
+      h+=tot4(r.total)+'<td>'+escapeHtml(r.diaBan||r.donVi)+'</td></tr>';
     });
-    flushUnit_();
-    h+=sumRow_('TỔNG CỘNG','rq-total',grand,grandT);
+    h+='<tr class="rq-total"><td></td><td>TỔNG CỘNG</td>';
+    cols.forEach(function(c){ h+=cells4(grand[c.key]); });
+    h+=tot4(grandT)+'<td></td></tr>';
     h+='</tbody></table>';
-
     return h;
   }
 
@@ -9421,7 +9421,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V446";
+window.BCN_APP_VERSION = "V447";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
