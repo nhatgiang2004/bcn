@@ -9187,7 +9187,7 @@ function getDirectDepartmentOnly(item){
     var h='';
     if(org) h+='<div class="rq-org">'+org+'</div>';
     h+='<div class="rq-title">'+title+'</div>';
-    h+='<div class="rq-sub">Từ ngày: '+dmy(d.fromDate)+' - đến ngày: '+dmy(d.toDate)+(d.scopeUnit?' &nbsp;–&nbsp; Đơn vị: '+escapeHtml(d.scopeUnit):'')+'</div>';
+    h+='<div class="rq-sub">Từ ngày: '+dmy(d.fromDate)+' - đến ngày: '+dmy(d.toDate)+'</div>';
     if(!rows.length){ return h+'<div class="rq-empty">Không có nhân viên / số liệu phù hợp.</div>'; }
 
     var gc=groups.length;
@@ -9246,7 +9246,22 @@ function getDirectDepartmentOnly(item){
     return h;
   }
 
-  function render_(){ if(RQ) el('raQuanPrint').innerHTML=buildHtml_(RQ); }
+  /* V444: nội dung nằm trong khung rộng đúng bằng bảng => tiêu đề căn giữa theo bảng;
+     tự thu nhỏ cho vừa màn hình để luôn thấy cột Địa bàn. */
+  function fit_(maxW){
+    var box=el('raQuanPrint'), page=box&&box.querySelector('.rq-page');
+    if(!page) return;
+    page.style.zoom='';
+    var avail=maxW||(box.parentElement?box.parentElement.clientWidth-40:0);
+    var w=page.scrollWidth;
+    if(avail>0 && w>avail){ page.style.zoom=String(Math.max(0.45,avail/w)); }
+  }
+  function render_(){
+    if(!RQ) return;
+    el('raQuanPrint').innerHTML='<div class="rq-page">'+buildHtml_(RQ)+'</div>';
+    fit_();
+  }
+  window.addEventListener('resize',function(){ if(RQ && !document.body.classList.contains('rq-printing')) fit_(); });
 
   function load_(){
     var r=role_(); if(r!=='ADMIN'&&r!=='ADMIN1') return;
@@ -9282,7 +9297,8 @@ function getDirectDepartmentOnly(item){
     st.textContent='@page{size:A4 landscape;margin:8mm}';
     document.head.appendChild(st);
     document.body.classList.add('rq-printing');
-    var done=function(){ document.body.classList.remove('rq-printing'); var x=el('rq-page-style'); if(x) x.remove(); };
+    fit_(1040); // A4 ngang, lề 8mm ≈ 1040px
+    var done=function(){ document.body.classList.remove('rq-printing'); var x=el('rq-page-style'); if(x) x.remove(); fit_(); };
     window.addEventListener('afterprint',done,{once:true});
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ window.print(); setTimeout(done,1500); }); });
   }
@@ -9360,6 +9376,22 @@ body.ui-mobile #mobileBottomNav > button.is-active .mnav-label,
 body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-label{color:var(--c);font-weight:700}
 body.ui-mobile #mobileBottomNav > button.is-active::before{background:var(--cb,var(--brand-50))}
 body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
+</style>
+
+<style id="v444-ra-quan-title">
+#raQuanPrint{min-width:0!important;padding:18px 16px!important}
+#raQuanPrint .rq-page{width:max-content;margin:0 auto}
+#raQuanPrint .rq-org{font-size:16px!important;margin:0 0 22px 10px!important;letter-spacing:0!important}
+#raQuanPrint .rq-title{font-size:22px!important;margin:0 0 4px!important;letter-spacing:0!important}
+#raQuanPrint .rq-sub{font-size:16px!important;margin:0 0 18px!important}
+#raQuanPrint table.rq-table{width:auto!important;min-width:0!important}
+#raQuanPrint .rq-table td.name{max-width:320px!important;text-overflow:clip!important}
+#raQuanPrint .rq-table td:last-child{white-space:nowrap;padding:3px 8px!important;min-width:92px}
+#raQuanPrint .rq-table th:last-child{min-width:92px}
+@media print{
+  body.rq-printing #raQuanPrint{position:absolute!important;left:0;top:0;width:auto!important;padding:0!important}
+  body.rq-printing #raQuanPrint .rq-page{margin:0}
+}
 </style>
 </body>
 </html>
