@@ -11,36 +11,34 @@ const CONFIG = {
 };
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
+const GITHUB_RAW_INDEX = 'https://raw.githubusercontent.com/nhatgiang2004/bcn/main/index.html';
 
 function doGet(e) {
-  // V439: giao diện chính chạy trên GitHub Pages. Mở link /exec sẽ tự chuyển sang đó.
-  // Dự phòng: thêm ?ui=script vào cuối link /exec để mở giao diện Index trong Apps Script.
-  const ui = e && e.parameter ? String(e.parameter.ui || '') : '';
-  if (ui !== 'script') {
-    return HtmlService.createHtmlOutput(
-      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
-      '<body style="font-family:Arial;text-align:center;padding:40px 16px;color:#17435d">' +
-      '<p>Đang chuyển tới hệ thống Báo cáo bán hàng…</p>' +
-      '<p><a href="' + GITHUB_APP_URL + '" target="_top" style="display:inline-block;padding:12px 20px;' +
-      'background:#0b4a87;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">MỞ HỆ THỐNG</a></p>' +
-      '<script>try{window.top.location.replace(' + JSON.stringify(GITHUB_APP_URL) + ');}catch(e){}</script>' +
-      '</body></html>'
-    ).setTitle('Báo cáo số liệu bán hàng')
-     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-  }
+  // V442: mở link /exec hiện NGAY giao diện (không còn màn "Đang chuyển…").
+  // Giao diện lấy trực tiếp từ index.html trên GitHub => luôn giống link GitHub.
+  // Nếu không tải được GitHub thì dùng file Index trong dự án Apps Script.
+  let html = '';
+  try {
+    const res = UrlFetchApp.fetch(GITHUB_RAW_INDEX + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) html = res.getContentText('UTF-8');
+  } catch (err) {}
 
-  const names = ['Index', 'index', 'Index.html', 'index.html'];
   let output = null;
-  for (let i = 0; i < names.length && !output; i++) {
-    try { output = HtmlService.createHtmlOutputFromFile(names[i]); } catch (err) {}
+  if (html) {
+    output = HtmlService.createHtmlOutput(html);
+  } else {
+    const names = ['Index', 'index', 'Index.html', 'index.html'];
+    for (let i = 0; i < names.length && !output; i++) {
+      try { output = HtmlService.createHtmlOutputFromFile(names[i]); } catch (err) {}
+    }
   }
   if (!output) {
-    return HtmlService.createHtmlOutput('Dự án Apps Script chưa có file giao diện tên Index.')
+    return HtmlService.createHtmlOutput('Không tải được giao diện. Mở trực tiếp: ' + GITHUB_APP_URL)
       .setTitle('Báo cáo số liệu bán hàng');
   }
   return output
     .setTitle('Báo cáo số liệu bán hàng')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
