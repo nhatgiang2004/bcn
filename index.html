@@ -2153,6 +2153,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
             <button id="btnRefreshRaQuan" class="btn-green" type="button">XEM BÁO CÁO</button>
             <button id="btnPrintRaQuan" class="btn-gray" type="button">🖨️ IN</button>
             <button id="btnExcelRaQuan" class="btn-gray" type="button">📥 XUẤT EXCEL</button>
+            <button id="btnRefreshTongHop" class="btn-gray" type="button" title="Dựng lại sheet TONGHOP từ BAO_CAO">🔄 LÀM MỚI DỮ LIỆU</button>
           </div>
         </div>
         <div class="rq-options">
@@ -9331,6 +9332,15 @@ function getDirectDepartmentOnly(item){
     el('btnRefreshRaQuan').addEventListener('click',load_);
     el('btnPrintRaQuan').addEventListener('click',print_);
     el('btnExcelRaQuan').addEventListener('click',excel_);
+    var rb=el('btnRefreshTongHop');
+    if(rb) rb.addEventListener('click',function(){
+      rb.disabled=true; var t=rb.textContent; rb.textContent='ĐANG LÀM MỚI...';
+      showMsg('raQuanMsg','Đang dựng lại dữ liệu tổng hợp (TONGHOP) từ BAO_CAO...','warning');
+      google.script.run
+        .withSuccessHandler(function(m){ rb.disabled=false; rb.textContent=t; showMsg('raQuanMsg',String(m||'Đã làm mới.'),'success'); load_(); })
+        .withFailureHandler(function(e){ rb.disabled=false; rb.textContent=t; showMsg('raQuanMsg',e&&e.message?e.message:'Không làm mới được.','error'); })
+        .refreshTongHop(TOKEN);
+    });
     ['raQuanFrom','raQuanTo','raQuanUnit','raQuanOnlyActive'].forEach(function(id){
       el(id).addEventListener('change',function(){ if(id==='raQuanUnit') RQ_GROUPS_SEL=null; load_(); });
     });
@@ -9411,7 +9421,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V445";
+window.BCN_APP_VERSION = "V446";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){

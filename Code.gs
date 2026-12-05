@@ -4,6 +4,7 @@ const CONFIG = {
   SERVICE_SHEET: 'DICH_VU',
   TARGET_SHEET: 'CHI_TIEU',
   REPORT_SHEET: 'BAO_CAO',
+  TONGHOP_SHEET: 'TONGHOP',
   COMMISSION_SHEET: 'CO_CHE',
   SESSION_PREFIX: 'SESSION_',
   SESSION_TTL: 21600,
@@ -11,7 +12,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V445';
+const APP_VERSION = 'V446';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -383,6 +384,7 @@ function saveReplacementReport(token, reportDate, program, details, targetUnit, 
 
     // Xóa bản ghi cũ của đúng đơn vị + điểm bán + ngày + chương trình.
     found.sheetRows.sort((a,b) => b-a).forEach(r => sh.deleteRow(r));
+    markTongHopDirty_();
 
     const result = appendReportRows_(sh, targetUser, reportDate, program, details, 'Đã nhập');
     result.message = found.sheetRows.length
@@ -580,6 +582,7 @@ function updateReport(token, reportDate, program, details, targetUsername, origi
       : numberOrZero_(item.revenue);
 
     // CẬP NHẬT TẠI CHỖ - KHÔNG deleteRow().
+    markTongHopDirty_();
     // Nhờ vậy mọi dòng khác giữ nguyên và số dòng của sheet không bị co lại.
     const rowNumber = targetRowIndex + 1;
 
@@ -1496,6 +1499,7 @@ function appendReportRows_(sh,user,reportDate,program,details,status) {
   // V433: giữ số 0 đầu của Tên đăng nhập (số điện thoại).
   sh.getRange(startRow, idx('Tên đăng nhập')+1, rows.length, 1).setNumberFormat('@');
   sh.getRange(startRow, 1, rows.length, lastCol).setValues(rows);
+  try { tongHopAppend_(rows, sh.getRange(1, 1, 1, lastCol).getValues()[0]); } catch (e) { markTongHopDirty_(); }
   return {success:true,count:rows.length,message:'Đã lưu báo cáo thành công.'};
 }
 
@@ -1977,6 +1981,7 @@ function adminDeleteProgram(token, rowNumber) {
 }
 
 function adminSaveService(token, data) {
+  markTongHopDirty_();
   requireAdmin_(token);
   data = data || {};
   const sh = getSheetOrThrow(CONFIG.SERVICE_SHEET);
@@ -2014,6 +2019,7 @@ function adminSaveService(token, data) {
 }
 
 function adminDeleteService(token, rowNumber) {
+  markTongHopDirty_();
   requireAdmin_(token);
   const sh = getSheetOrThrow(CONFIG.SERVICE_SHEET);
   const row = Number(rowNumber);
@@ -2553,6 +2559,7 @@ function repairReportUsernamesV433() {
   });
   sh.getRange(1, col, lastRow, 1).setNumberFormat('@');
   rng.setValues(out);
+  markTongHopDirty_();
   SpreadsheetApp.flush();
   Logger.log('Đã sửa ' + fixed + ' dòng.');
   return 'Đã sửa ' + fixed + ' dòng.';
@@ -2852,6 +2859,125 @@ function buildRaQuanServiceKind_() {
   return out;
 }
 
+/* ================= V446 - SHEET TONGHOP (dữ liệu tổng hợp cho báo cáo nhanh) =================
+ * TONGHOP = BAO_CAO đã cộng sẵn theo: Ngày | Tên đơn vị | Tên đăng nhập | Họ tên | Bộ phận | Nhóm dịch vụ | Loại | Số lượng | Số tiền
+ * - Nhập báo cáo mới  : cộng thêm vào TONGHOP ngay (không phải đọc lại BAO_CAO).
+ * - Sửa / thay thế báo cáo, sửa DICH_VU, sửa tay trên sheet : đánh dấu "cần làm mới";
+ *   lần xem báo cáo kế tiếp tự dựng lại TONGHOP một lần.
+ * - Chạy tay: rebuildTongHop()  (VD sau khi dán dữ liệu hàng loạt vào BAO_CAO).
+ */
+const TONGHOP_HEADERS = ['Ngày', 'Tên đơn vị', 'Tên đăng nhập', 'Họ tên', 'Bộ phận', 'Nhóm dịch vụ', 'Loại', 'Số lượng', 'Số tiền'];
+
+function markTongHopDirty_() {
+  try { PropertiesService.getScriptProperties().setProperty('TONGHOP_DIRTY', '1'); } catch (e) {}
+}
+
+function isTongHopDirty_() {
+  try { return PropertiesService.getScriptProperties().getProperty('TONGHOP_DIRTY') !== '0'; } catch (e) { return true; }
+}
+
+/** Trigger đơn giản: sửa tay trên BAO_CAO / DICH_VU thì đánh dấu cần làm mới TONGHOP. */
+function onEdit(e) {
+  try {
+    const name = e && e.range ? e.range.getSheet().getName() : '';
+    if (name === CONFIG.REPORT_SHEET || name === CONFIG.SERVICE_SHEET) markTongHopDirty_();
+  } catch (err) {}
+}
+
+/** Gom các dòng BAO_CAO thành dòng TONGHOP. headers = dòng tiêu đề BAO_CAO. */
+function tongHopAggregate_(rows, headers, kindMap) {
+  const map = headerMap(headers);
+  const ix = function (n) { return map[normalize(n)]; };
+  const get = function (row, h) { const i = ix(h); return i === undefined ? '' : row[i]; };
+  const agg = {};
+  rows.forEach(function (row) {
+    const d = normalizeDateKey_(get(row, 'Ngày báo cáo'));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const unit = String(get(row, 'Tên đơn vị') || '').trim();
+    const login = String(get(row, 'Tên đăng nhập') || '').trim();
+    const name = String(get(row, 'Họ tên') || '').trim();
+    const point = String(get(row, 'Bộ phận') || '').trim();
+    const tenDV = String(get(row, 'Tên dịch vụ') || '').trim();
+    const maDV = String(get(row, 'Mã dịch vụ') || '').trim();
+    const svc = kindMap[normalize(tenDV)] || kindMap[normalize(maDV)] || null;
+    const group = String(get(row, 'Nhóm dịch vụ') || '').trim() || (svc && svc.group) || '(Chưa phân loại)';
+    const renew = svc ? svc.renew : (isRenewalText_(tenDV) || isRenewalText_(maDV));
+    const kind = renew ? 'Tái tục' : 'Tăng mới';
+    const key = [d, normalize(unit), loginKey_(login) || normalize(name), normalize(group), kind].join('|');
+    if (!agg[key]) agg[key] = [d, unit, login, name, point, group, kind, 0, 0];
+    agg[key][7] += numberOrZero_(get(row, 'Số lượng'));
+    agg[key][8] += numberOrZero_(get(row, 'Doanh số'));
+  });
+  return Object.keys(agg).map(function (k) { return agg[k]; });
+}
+
+function getTongHopSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.TONGHOP_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(CONFIG.TONGHOP_SHEET);
+    sh.getRange(1, 1, 1, TONGHOP_HEADERS.length).setValues([TONGHOP_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    markTongHopDirty_();
+  }
+  return sh;
+}
+
+/** Dựng lại toàn bộ TONGHOP từ BAO_CAO. Có thể chạy tay trong trình soạn thảo. */
+function rebuildTongHop() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const rs = getOrCreateReportSheet_();
+    const values = rs.getDataRange().getValues();
+    const out = values.length > 1 ? tongHopAggregate_(values.slice(1), values[0], buildRaQuanServiceKind_()) : [];
+    const sh = getTongHopSheet_();
+    sh.clearContents();
+    sh.getRange(1, 1, 1, TONGHOP_HEADERS.length).setValues([TONGHOP_HEADERS]).setFontWeight('bold');
+    if (out.length) {
+      sh.getRange(2, 3, out.length, 1).setNumberFormat('@');           // giữ số 0 đầu tên đăng nhập
+      sh.getRange(2, 1, out.length, TONGHOP_HEADERS.length).setValues(out);
+      sh.getRange(2, 8, out.length, 2).setNumberFormat('#,##0');
+    }
+    SpreadsheetApp.flush();
+    const p = PropertiesService.getScriptProperties();
+    p.setProperty('TONGHOP_DIRTY', '0');
+    p.setProperty('TONGHOP_BUILT', new Date().toISOString());
+    return 'Đã dựng TONGHOP: ' + out.length + ' dòng (từ ' + Math.max(0, values.length - 1) + ' dòng BAO_CAO).';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Cộng thêm các dòng báo cáo mới vào TONGHOP (gọi sau khi nhập báo cáo). */
+function tongHopAppend_(rows, headers) {
+  if (!rows || !rows.length) return;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(CONFIG.TONGHOP_SHEET);
+  if (!sh || isTongHopDirty_()) { markTongHopDirty_(); return; }
+  const out = tongHopAggregate_(rows, headers, buildRaQuanServiceKind_());
+  if (!out.length) return;
+  const start = sh.getLastRow() + 1;
+  sh.getRange(start, 3, out.length, 1).setNumberFormat('@');
+  sh.getRange(start, 1, out.length, TONGHOP_HEADERS.length).setValues(out);
+}
+
+/** Đọc TONGHOP (tự dựng lại nếu đang đánh dấu cần làm mới). */
+function readTongHop_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName(CONFIG.TONGHOP_SHEET) || isTongHopDirty_()) rebuildTongHop();
+  const v = ss.getSheetByName(CONFIG.TONGHOP_SHEET).getDataRange().getValues();
+  return v.length > 1 ? v.slice(1) : [];
+}
+
+/** V446: Admin bấm "Làm mới dữ liệu" trên app. */
+function refreshTongHop(token) {
+  const user = getSession(token);
+  const role = normalize(user.role).toUpperCase();
+  if (role !== 'ADMIN' && role !== 'ADMIN1') throw new Error('Chỉ ADMIN / ADMIN1 được làm mới dữ liệu tổng hợp.');
+  return rebuildTongHop();
+}
+
 function getRaQuanReport(token, filters) {
   const user = getSession(token);
   const role = normalize(user.role).toUpperCase();
@@ -2872,27 +2998,11 @@ function getRaQuanReport(token, filters) {
   const inScope = function (u) { return !reqUnit || normalize(u) === reqUnit; };
   const onlyActive = filters.onlyActive === true;
 
-  const emps = {};
+  // ---- 1. Danh bạ nhân viên từ NGUOI_DUNG (nguồn chuẩn của Họ tên, Bộ phận, Đơn vị, Địa bàn) ----
+  const people = {};        // loginKey -> nhân viên
+  const byName = {};        // đơn vị|họ tên -> loginKey (dòng báo cáo thiếu tên đăng nhập)
   const unitNames = {};
-  const unitOrder = {};
-  let ordSeq = 0;
-  const empKey = function (unit, login, name) {
-    return normalize(unit) + '|' + (loginKey_(login) || normalize(name));
-  };
-  const ensureEmp = function (unit, point, login, name, diaBan) {
-    const k = empKey(unit, login, name);
-    if (emps[k] && !emps[k].diaBan && diaBan) emps[k].diaBan = diaBan;
-    if (!emps[k]) {
-      const uk = normalize(diaBan || unit);
-      if (unitOrder[uk] === undefined) unitOrder[uk] = Object.keys(unitOrder).length;
-      emps[k] = { hoTen: name || login || '(Không rõ)', boPhan: point || '', donVi: unit || '', diaBan: diaBan || '', cells: {}, ord: ordSeq++, unitOrd: unitOrder[uk] };
-    }
-    if (!emps[k].boPhan && point) emps[k].boPhan = point;
-    if ((!emps[k].hoTen || emps[k].hoTen === login) && name) emps[k].hoTen = name;
-    return emps[k];
-  };
-
-  // Danh sách nhân viên đang hoạt động (để hiện cả người chưa phát sinh).
+  let seq = 0;
   const uv = getSheetOrThrow(CONFIG.USER_SHEET).getDataRange().getValues();
   if (uv.length >= 2) {
     const um = headerMap(uv[0]);
@@ -2901,50 +3011,61 @@ function getRaQuanReport(token, filters) {
       const r = uv[i];
       const unit = String(r[ix('Tên đơn vị')] || '').trim();
       if (unit) unitNames[normalize(unit)] = unit;
-      if (normalize(r[ix('Cấp quyền')]).toUpperCase() !== 'NHANVIEN') continue;
-      if (['khoa', 'inactive'].includes(normalize(r[ix('Trạng thái')]))) continue;
-      if (!inScope(unit)) continue;
-      ensureEmp(unit, String(r[ix('Bộ phận')] || '').trim(),
-        String(r[ix('Tên đăng nhập')] || '').trim(), String(r[ix('Họ tên')] || '').trim(),
-        ix('Địa bàn') === undefined ? '' : String(r[ix('Địa bàn')] || '').trim());
+      const login = String(r[ix('Tên đăng nhập')] || '').trim();
+      const lk = loginKey_(login);
+      if (!lk || people[lk]) continue;
+      const name = String(r[ix('Họ tên')] || '').trim();
+      people[lk] = {
+        login: login, hoTen: name, boPhan: String(r[ix('Bộ phận')] || '').trim(), donVi: unit,
+        diaBan: ix('Địa bàn') === undefined ? '' : String(r[ix('Địa bàn')] || '').trim(),
+        nhanVien: normalize(r[ix('Cấp quyền')]).toUpperCase() === 'NHANVIEN',
+        active: !['khoa', 'inactive'].includes(normalize(r[ix('Trạng thái')])),
+        seq: seq++
+      };
+      if (name) byName[normalize(unit) + '|' + normalize(name)] = lk;
     }
   }
 
-  const kindMap = buildRaQuanServiceKind_();
+  // ---- 2. Số liệu từ TONGHOP, đối chiếu từng dòng với NGUOI_DUNG ----
+  const emps = {};
   const groupTotals = {};
-  const sh = getOrCreateReportSheet_();
-  const values = sh.getDataRange().getValues();
-  if (values.length >= 2) {
-    const map = headerMap(values[0]);
-    const ix = function (n) { return map[normalize(n)]; };
-    ['Ngày báo cáo', 'Tên đơn vị', 'Tên dịch vụ', 'Số lượng', 'Doanh số'].forEach(function (h) {
-      if (ix(h) === undefined) throw new Error('BAO_CAO thiếu cột "' + h + '".');
-    });
-    const get = function (row, h) { const i = ix(h); return i === undefined ? '' : row[i]; };
-    for (let r = 1; r < values.length; r++) {
-      const row = values[r];
-      const d = normalizeDateKey_(get(row, 'Ngày báo cáo'));
-      if (!d || d < fromKey || d > toKey) continue;
-      const unit = String(get(row, 'Tên đơn vị') || '').trim();
-      if (!inScope(unit)) continue;
-      const tenDV = String(get(row, 'Tên dịch vụ') || '').trim();
-      const maDV = String(get(row, 'Mã dịch vụ') || '').trim();
-      const svc = kindMap[normalize(tenDV)] || kindMap[normalize(maDV)] || null;
-      const group = String(get(row, 'Nhóm dịch vụ') || '').trim() || (svc && svc.group) || '(Chưa phân loại)';
-      const renew = svc ? svc.renew : (isRenewalText_(tenDV) || isRenewalText_(maDV));
-      const qty = numberOrZero_(get(row, 'Số lượng'));
-      const money = numberOrZero_(get(row, 'Doanh số'));
-      const e = ensureEmp(unit, String(get(row, 'Bộ phận') || '').trim(),
-        String(get(row, 'Tên đăng nhập') || '').trim(), String(get(row, 'Họ tên') || '').trim());
-      if (!e.cells[group]) e.cells[group] = { nq: 0, nm: 0, rq: 0, rm: 0 };
-      const c = e.cells[group];
-      if (renew) { c.rq += qty; c.rm += money; } else { c.nq += qty; c.nm += money; }
-      groupTotals[group] = (groupTotals[group] || 0) + money;
-    }
-  }
+  const ensureEmp = function (key, base) {
+    if (!emps[key]) emps[key] = Object.assign({ cells: {} }, base);
+    return emps[key];
+  };
+  readTongHop_().forEach(function (r) {
+    const d = normalizeDateKey_(r[0]);
+    if (!d || d < fromKey || d > toKey) return;
+    const rowUnit = String(r[1] || '').trim();
+    const login = String(r[2] || '').trim();
+    const name = String(r[3] || '').trim();
+    let lk = loginKey_(login);
+    if (!people[lk] && name) lk = byName[normalize(rowUnit) + '|' + normalize(name)] || lk;
+    const p = people[lk];
+    const unit = p ? (p.donVi || rowUnit) : rowUnit;
+    if (!inScope(unit) && !inScope(rowUnit)) return;
+    const key = p ? 'u:' + lk : 'x:' + normalize(rowUnit) + '|' + (lk || normalize(name));
+    const e = ensureEmp(key, p
+      ? { hoTen: p.hoTen || name || login, boPhan: p.boPhan, donVi: p.donVi || rowUnit, diaBan: p.diaBan || p.donVi || rowUnit, seq: p.seq }
+      : { hoTen: name || login || '(Không rõ)', boPhan: String(r[4] || '').trim(), donVi: rowUnit, diaBan: rowUnit, seq: 1e9 + seq++ });
+    const group = String(r[5] || '').trim() || '(Chưa phân loại)';
+    const renew = String(r[6] || '') === 'Tái tục';
+    const qty = numberOrZero_(r[7]), money = numberOrZero_(r[8]);
+    if (!e.cells[group]) e.cells[group] = { nq: 0, nm: 0, rq: 0, rm: 0 };
+    if (renew) { e.cells[group].rq += qty; e.cells[group].rm += money; }
+    else { e.cells[group].nq += qty; e.cells[group].nm += money; }
+    groupTotals[group] = (groupTotals[group] || 0) + money;
+  });
 
-  // V441: hiện TẤT CẢ nhóm dịch vụ khai báo trong DICH_VU (kể cả chưa có số liệu),
-  // thêm nhóm chỉ có trong BAO_CAO; "(Chưa phân loại)" để cuối.
+  // Nhân viên đang hoạt động chưa có số liệu vẫn hiện (trừ khi chọn "Chỉ nhân viên có phát sinh")
+  Object.keys(people).forEach(function (lk) {
+    const p = people[lk];
+    if (!p.nhanVien || !p.active || !inScope(p.donVi)) return;
+    ensureEmp('u:' + lk, { hoTen: p.hoTen || p.login, boPhan: p.boPhan, donVi: p.donVi, diaBan: p.diaBan || p.donVi, seq: p.seq });
+  });
+
+  // ---- 3. Nhóm dịch vụ: tất cả nhóm trong DICH_VU + nhóm chỉ có trong số liệu ----
+  const kindMap = buildRaQuanServiceKind_();
   let groups = kindMap.__groups.slice();
   Object.keys(groupTotals).forEach(function (g) {
     if (groups.indexOf(g) < 0 && g !== '(Chưa phân loại)') groups.push(g);
@@ -2954,8 +3075,11 @@ function getRaQuanReport(token, filters) {
   const wanted = Array.isArray(filters.groups) ? filters.groups.map(function (g) { return normalize(g); }).filter(Boolean) : [];
   if (wanted.length) groups = groups.filter(function (g) { return wanted.indexOf(normalize(g)) >= 0; });
 
-  let rows = Object.keys(emps).map(function (k) {
-    const e = emps[k];
+  // ---- 4. Dòng báo cáo, gom theo Địa bàn (thứ tự xuất hiện trong NGUOI_DUNG) ----
+  const list = Object.keys(emps).map(function (k) { return emps[k]; }).sort(function (a, b) { return a.seq - b.seq; });
+  const areaOrder = {};
+  list.forEach(function (e) { const a = normalize(e.diaBan); if (areaOrder[a] === undefined) areaOrder[a] = Object.keys(areaOrder).length; });
+  let rows = list.map(function (e, i) {
     const tot = { nq: 0, nm: 0, rq: 0, rm: 0 };
     const cells = {};
     groups.forEach(function (g) {
@@ -2963,10 +3087,10 @@ function getRaQuanReport(token, filters) {
       cells[g] = c;
       tot.nq += c.nq; tot.nm += c.nm; tot.rq += c.rq; tot.rm += c.rm;
     });
-    return { hoTen: e.hoTen, boPhan: e.boPhan, donVi: e.donVi, diaBan: e.diaBan || e.donVi, cells: cells, total: tot, ord: e.ord, unitOrd: e.unitOrd };
+    return { hoTen: e.hoTen, boPhan: e.boPhan, donVi: e.donVi, diaBan: e.diaBan, cells: cells, total: tot,
+      ord: i, unitOrd: areaOrder[normalize(e.diaBan)] };
   });
   if (onlyActive) rows = rows.filter(function (r) { return r.total.nq || r.total.nm || r.total.rq || r.total.rm; });
-  // V440: giữ thứ tự theo danh sách NGUOI_DUNG, gom theo địa bàn
   rows.sort(function (a, b) { return a.unitOrd - b.unitOrd || a.ord - b.ord; });
 
   return {
@@ -2974,7 +3098,8 @@ function getRaQuanReport(token, filters) {
     scopeUnit: reqUnit ? (unitNames[reqUnit] || user.donVi || '') : '',
     groups: groups, allGroups: allGroups, rows: rows,
     units: Object.keys(unitNames).map(function (k) { return unitNames[k]; })
-      .sort(function (a, b) { return a.localeCompare(b, 'vi'); })
+      .sort(function (a, b) { return a.localeCompare(b, 'vi'); }),
+    builtAt: PropertiesService.getScriptProperties().getProperty('TONGHOP_BUILT') || ''
   };
 }
 
