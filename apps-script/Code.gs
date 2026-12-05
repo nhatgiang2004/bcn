@@ -2951,3 +2951,44 @@ function getRaQuanReport(token, filters) {
       .sort(function (a, b) { return a.localeCompare(b, 'vi'); })
   };
 }
+
+
+/* ================= V438 - API CHO GITHUB PAGES (giống Api.gs; có sẵn ở đây để chỉ cần 1 file Code) ================= */
+function doPost(e) {
+  let req = {};
+  try {
+    req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return apiJson_({ ok: false, error: 'Yêu cầu không hợp lệ.' });
+  }
+  const fn = String(req.fn || '');
+  try {
+    if (fn === '__html') return apiJson_({ ok: true, result: apiReadIndex_() });
+    if (!/^[A-Za-z][A-Za-z0-9]*$/.test(fn) || /^(doGet|doPost)$/.test(fn)) {
+      throw new Error('Không được phép gọi hàm "' + fn + '".');
+    }
+    const target = globalThis[fn];
+    if (typeof target !== 'function') throw new Error('Không tìm thấy hàm "' + fn + '" trên máy chủ.');
+    const args = Array.isArray(req.args) ? req.args : [];
+    return apiJson_({ ok: true, result: target.apply(null, args) });
+  } catch (err) {
+    return apiJson_({ ok: false, error: (err && err.message) ? err.message : String(err) });
+  }
+}
+
+function apiReadIndex_() {
+  const names = ['Index', 'index', 'Index.html', 'index.html'];
+  for (let i = 0; i < names.length; i++) {
+    try { return HtmlService.createHtmlOutputFromFile(names[i]).getContent(); } catch (e) {}
+  }
+  throw new Error('Dự án Apps Script chưa có file giao diện tên Index.');
+}
+
+function apiJson_(obj) {
+  const text = JSON.stringify(obj, function (k, v) {
+    // google.script.run không trả được Date; đổi sang chuỗi ISO cho an toàn
+    if (this[k] instanceof Date) return this[k].toISOString();
+    return v;
+  });
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
