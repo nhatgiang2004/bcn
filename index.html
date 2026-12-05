@@ -9228,6 +9228,9 @@ function getDirectDepartmentOnly(item){
     h+='<div class="rq-sub">Từ ngày: '+dmy(d.fromDate)+' - đến ngày: '+dmy(d.toDate)+'</div>';
     if(!rows.length){ return h+'<div class="rq-empty">Không có nhân viên / số liệu phù hợp.</div>'; }
 
+    // V453: cột có tách Tăng mới/Tái tục (split) rộng 4 ô; cột không tách chỉ có Số lg / Số tiền (2 ô)
+    function isSplit(c){ return c.split!==false; }
+    function wid(c){ return isSplit(c)?4:2; }
     // gom cột liên tiếp cùng nhóm
     var runs=[];
     cols.forEach(function(c){
@@ -9237,11 +9240,12 @@ function getDirectDepartmentOnly(item){
     var r1='', r2='';
     runs.forEach(function(run){
       var hasSub=run.cols.some(function(c){ return c.sub; });
+      var w=run.cols.reduce(function(t,c){ return t+wid(c); },0);
       if(hasSub){
-        r1+='<th colspan="'+(run.cols.length*4)+'">'+escapeHtml(run.group)+'</th>';
-        run.cols.forEach(function(c){ r2+='<th colspan="4">'+escapeHtml(c.sub||run.group)+'</th>'; });
+        r1+='<th colspan="'+w+'">'+escapeHtml(run.group)+'</th>';
+        run.cols.forEach(function(c){ r2+='<th colspan="'+wid(c)+'">'+escapeHtml(c.sub||run.group)+'</th>'; });
       } else {
-        r1+='<th colspan="'+(run.cols.length*4)+'" rowspan="2">'+escapeHtml(run.group)+'</th>';
+        r1+='<th colspan="'+w+'" rowspan="2">'+escapeHtml(run.group)+'</th>';
       }
     });
     var cc=cols.length;
@@ -9249,14 +9253,19 @@ function getDirectDepartmentOnly(item){
     h+='<tr><th rowspan="4" class="rq-stt">S<br>T<br>T</th><th rowspan="4">Tên Nhân viên</th>'+r1+
        '<th colspan="4" rowspan="2">Tổng cộng</th><th rowspan="4">Địa bàn</th></tr>';
     h+='<tr>'+r2+'</tr>';
-    h+='<tr>'+cols.map(function(){return '<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th>';}).join('')+
-       '<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th></tr>';
-    var sub=''; for(var i=0;i<=cc;i++) sub+='<th>Số lg</th><th>Số tiền</th><th>Số lg</th><th>Số tiền</th>';
+    h+='<tr>'+cols.map(function(c){
+         return isSplit(c)?'<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th>':'<th rowspan="2">Số lg</th><th rowspan="2">Số tiền</th>';
+       }).join('')+'<th colspan="2">Tăng mới</th><th colspan="2">Tái tục</th></tr>';
+    var sub=''; cols.forEach(function(c){ if(isSplit(c)) sub+='<th>Số lg</th><th>Số tiền</th><th>Số lg</th><th>Số tiền</th>'; });
+    sub+='<th>Số lg</th><th>Số tiền</th><th>Số lg</th><th>Số tiền</th>';
     h+='<tr>'+sub+'</tr></thead><tbody>';
 
     function zero(){ return {nq:0,nm:0,rq:0,rm:0}; }
     function add(a,b){ a.nq+=b.nq; a.nm+=b.nm; a.rq+=b.rq; a.rm+=b.rm; }
-    function cells4(c){ return '<td class="n">'+blank(c.nq)+'</td><td class="n">'+blank(c.nm)+'</td><td class="n">'+blank(c.rq)+'</td><td class="n">'+blank(c.rm)+'</td>'; }
+    function cells4(c,col){
+      if(col && !isSplit(col)) return '<td class="n">'+blank(c.nq+c.rq)+'</td><td class="n">'+blank(c.nm+c.rm)+'</td>';
+      return '<td class="n">'+blank(c.nq)+'</td><td class="n">'+blank(c.nm)+'</td><td class="n">'+blank(c.rq)+'</td><td class="n">'+blank(c.rm)+'</td>';
+    }
     function tot4(t){ return '<td class="n">'+num(t.nq)+'</td><td class="n">'+num(t.nm)+'</td><td class="n">'+num(t.rq)+'</td><td class="n">'+num(t.rm)+'</td>'; }
 
     rows=rows.slice().sort(function(a,b){
@@ -9270,12 +9279,12 @@ function getDirectDepartmentOnly(item){
       stt++;
       var name=r.hoTen+(r.boPhan?' - '+r.boPhan:'');
       h+='<tr><td class="c">'+stt+'</td><td class="name" title="'+escapeHtml(name)+'">'+escapeHtml(name)+'</td>';
-      cols.forEach(function(c){ var v=(r.cells&&r.cells[c.key])||zero(); add(grand[c.key],v); h+=cells4(v); });
+      cols.forEach(function(c){ var v=(r.cells&&r.cells[c.key])||zero(); add(grand[c.key],v); h+=cells4(v,c); });
       add(grandT,r.total);
       h+=tot4(r.total)+'<td>'+escapeHtml(r.diaBan||r.donVi)+'</td></tr>';
     });
     h+='<tr class="rq-total"><td></td><td>TỔNG CỘNG</td>';
-    cols.forEach(function(c){ h+=cells4(grand[c.key]); });
+    cols.forEach(function(c){ h+=cells4(grand[c.key],c); });
     h+=tot4(grandT)+'<td></td></tr>';
     h+='</tbody></table>';
     return h;
@@ -9455,7 +9464,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V452";
+window.BCN_APP_VERSION = "V453";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){

@@ -13,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V452';
+const APP_VERSION = 'V453';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2851,6 +2851,9 @@ function buildRaQuanServiceKind_() {
   const statusIdx = findFirst(map, ['Trạng thái']);
   // V449: chỉ nhóm / nhóm con có dịch vụ đang hoạt động mới được hiện trên báo cáo
   Object.defineProperty(out, '__activeSubs', { value: {}, enumerable: false });
+  // V453: cột (nhóm||nhóm con) có tách Tăng mới / Tái tục khi có ít nhất 1 dịch vụ Tái tục
+  // hoặc cột "Phân loại" của DICH_VU được điền cho dịch vụ thuộc cột đó.
+  Object.defineProperty(out, '__split', { value: {}, enumerable: false });
   for (let i = 1; i < values.length; i++) {
     const r = values[i];
     const ten = tenIdx >= 0 ? String(r[tenIdx] || '').trim() : '';
@@ -2864,6 +2867,7 @@ function buildRaQuanServiceKind_() {
     item.active = !/(khoa|inactive|ngung|tam dung|huy)/.test(st);
     if (!item.active) { if (ten) out[normalize(ten)] = item; if (ma) out[normalize(ma)] = item; continue; }
     out.__activeSubs[item.group + '||' + item.sub] = true;
+    if (renew || kindText) out.__split[item.group + '||' + item.sub] = true;
     if (item.group && out.__groups.indexOf(item.group) < 0) out.__groups.push(item.group);
     if (item.group) {
       const list = out.__subs[item.group] || (out.__subs[item.group] = []);
@@ -3122,7 +3126,9 @@ function getRaQuanReport(token, filters) {
     // Có nhóm con thì bỏ cột "trống nhóm con" nếu không có số liệu
     const named = subs.filter(function (x) { return x; });
     const useSubs = named.length ? subs.filter(function (x) { return x || (seenSubs[g] || []).indexOf('') >= 0; }) : [''];
-    useSubs.forEach(function (x) { allCols.push({ key: g + '||' + x, group: g, sub: x || (named.length ? '(Khác)' : '') }); });
+    useSubs.forEach(function (x) {
+      allCols.push({ key: g + '||' + x, group: g, sub: x || (named.length ? '(Khác)' : ''), split: !!kindMap.__split[g + '||' + x] });
+    });
   });
   const wantedCols = Array.isArray(filters.cols) ? filters.cols.map(String) : [];
   const cols = allCols.filter(function (c) {
