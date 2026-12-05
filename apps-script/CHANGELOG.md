@@ -23,3 +23,8 @@ Cách cập nhật: dán nội dung `Code.gs` và `Index.html` vào dự án App
 - Tên đăng nhập là số điện thoại bị Google Sheets mất số 0 đầu ở BAO_CAO.
 - Thêm `loginKey_()` so sánh bỏ số 0 đầu; ghi mới định dạng Text.
 - Hàm chạy 1 lần `repairReportUsernamesV433()` để sửa dữ liệu cũ.
+
+## Trang mở app (index.html ở gốc repo)
+- Sửa link manifest sai (`manifest-bdth.json` → `manifest-bcn.json`), nhờ đó "Thêm vào màn hình chính" nhận đúng tên, icon, chế độ standalone.
+- Bỏ thẻ meta Apple bị lặp, bỏ favicon trùng, thống nhất phiên bản icon `?v=7`.
+- Đổi tên app trong manifest từ "cccd" thành "Báo cáo Bán hàng - Bưu điện Thanh Hóa".
