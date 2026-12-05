@@ -9393,5 +9393,88 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
   body.rq-printing #raQuanPrint .rq-page{margin:0}
 }
 </style>
+
+<style id="v445-version-css">
+.bcn-ver{font-size:11.5px;color:#94a3b8;line-height:1.5}
+.bcn-ver b{font-weight:700;color:inherit}
+.bcn-ver .bad{color:#ef4444;font-weight:700}
+.login-help .bcn-ver{margin-top:4px}
+#appPage > .nav > .bcn-ver{order:100;padding:6px 14px 2px;color:rgba(255,255,255,.55)}
+#bcnVerSetting{margin:-4px 0 12px;font-size:12.5px;color:#64748b}
+#mobileMoreMenu .bcn-ver{grid-column:1 / -1;text-align:center;padding:6px 0 2px}
+#bcnUpdateBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:5000;display:none;
+  align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:12px;background:#0f172a;color:#fff;
+  font:600 13px/1.3 "Be Vietnam Pro",Arial,sans-serif;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);max-width:calc(100vw - 24px)}
+#bcnUpdateBar.show{display:flex}
+#bcnUpdateBar button{border:0;border-radius:8px;padding:7px 12px;background:#22c55e;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+</style>
+<script id="v445-version-js">
+/* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
+   Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
+window.BCN_APP_VERSION = "V445";
+(function(){
+  var V=window.BCN_APP_VERSION, serverV='';
+  function txt(){
+    var s='Phiên bản <b>'+V+'</b>';
+    if(serverV==='?') s+=' · Máy chủ: <span class="bad">chưa cập nhật Code.gs</span>';
+    else if(serverV) s+=' · Máy chủ: <b'+(serverV!==V?' class="bad"':'')+'>'+serverV+'</b>';
+    return s;
+  }
+  function paint(){
+    document.querySelectorAll('.bcn-ver').forEach(function(e){ e.innerHTML=txt(); });
+  }
+  function add(parent,id,before){
+    if(!parent||document.getElementById(id)) return;
+    var d=document.createElement('div'); d.className='bcn-ver'; d.id=id;
+    if(before) parent.insertBefore(d,before); else parent.appendChild(d);
+  }
+  function mount(){
+    add(document.querySelector('.login-help'),'bcnVerLogin');
+    add(document.querySelector('#appPage > .nav'),'bcnVerNav');
+    add(document.getElementById('mobileMoreMenu'),'bcnVerMore');
+    var sp=document.querySelector('#tabSetting .setting-page');
+    if(sp){ var h=sp.querySelector('h3'); add(sp,'bcnVerSetting',h?h.nextSibling:null); }
+    paint();
+  }
+  var asked=false;
+  function askServer(){
+    if(asked||typeof TOKEN==='undefined'||!TOKEN) return;
+    asked=true;
+    try{
+      google.script.run
+        .withSuccessHandler(function(v){ serverV=String(v||'?'); paint(); })
+        .withFailureHandler(function(){ serverV='?'; paint(); })
+        .getAppVersion();
+    }catch(e){}
+  }
+  /* Kiểm tra bản mới trên GitHub Pages */
+  function checkUpdate(){
+    if(!/github\.io$/i.test(location.hostname)) return;
+    fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+      var m=/window\.BCN_APP_VERSION\s*=\s*"([^"]+)"/.exec(t||'');
+      if(m && m[1]!==V) showBar(m[1]);
+    }).catch(function(){});
+  }
+  function showBar(nv){
+    var b=document.getElementById('bcnUpdateBar');
+    if(!b){
+      b=document.createElement('div'); b.id='bcnUpdateBar';
+      b.innerHTML='<span></span><button type="button">TẢI LẠI</button>';
+      b.querySelector('button').addEventListener('click',function(){ location.replace(location.pathname+'?v='+Date.now()); });
+      document.body.appendChild(b);
+    }
+    b.querySelector('span').textContent='Đã có phiên bản mới '+nv+' (đang dùng '+V+').';
+    b.classList.add('show');
+  }
+  function start(){
+    mount();
+    setInterval(askServer,1500);
+    checkUpdate();
+    setInterval(checkUpdate,10*60*1000);
+    document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkUpdate(); });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+</script>
 </body>
 </html>

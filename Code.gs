@@ -10,6 +10,10 @@ const CONFIG = {
   MASTER_CACHE_TTL: 600
 };
 
+/** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
+const APP_VERSION = 'V445';
+function getAppVersion() { return APP_VERSION; }
+
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
 const GITHUB_RAW_INDEX = 'https://raw.githubusercontent.com/nhatgiang2004/bcn/main/index.html';
 
