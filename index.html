@@ -9471,7 +9471,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V457";
+window.BCN_APP_VERSION = "V458";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -9508,23 +9508,37 @@ window.BCN_APP_VERSION = "V457";
         .getAppVersion();
     }catch(e){ serverV='?'; paint(); }
   }
-  /* Kiểm tra bản mới trên GitHub Pages */
+  /* V458: kiểm tra bản mới – chạy cả trên GitHub Pages lẫn khi mở qua link Apps Script (/exec) */
+  var RAW='https://raw.githubusercontent.com/nhatgiang2004/bcn/main/index.html';
+  function vnum(v){ var m=/(\d+)/.exec(String(v||'')); return m?Number(m[1]):0; }
+  var snoozeUntil=0;
   function checkUpdate(){
-    if(!/github\.io$/i.test(location.hostname)) return;
-    fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+    if(Date.now()<snoozeUntil) return;
+    var onGh=/github\.io$/i.test(location.hostname);
+    var url=onGh ? location.pathname+'?vcheck='+Date.now() : RAW+'?t='+Date.now();
+    fetch(url,{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
       var m=/window\.BCN_APP_VERSION\s*=\s*"([^"]+)"/.exec(t||'');
-      if(m && m[1]!==V) showBar(m[1]);
+      if(m && vnum(m[1])>vnum(V)) showBar(m[1]);
     }).catch(function(){});
+  }
+  function doReload(){
+    var u=location.pathname+'?v='+Date.now();
+    if(/github\.io$/i.test(location.hostname)){ location.replace(u); return; }
+    try{ window.top.location.reload(); }catch(e){ location.reload(); }
   }
   function showBar(nv){
     var b=document.getElementById('bcnUpdateBar');
     if(!b){
-      b=document.createElement('div'); b.id='bcnUpdateBar';
-      b.innerHTML='<span></span><button type="button">TẢI LẠI</button>';
-      b.querySelector('button').addEventListener('click',function(){ location.replace(location.pathname+'?v='+Date.now()); });
+      b=document.createElement('div'); b.id='bcnUpdateBar'; b.setAttribute('role','alert');
+      b.innerHTML='<div class="ub-ico" aria-hidden="true">⟳</div>'+
+        '<div class="ub-txt"><b>Đã có phiên bản mới</b><span></span></div>'+
+        '<div class="ub-act"><button type="button" class="ub-later">Để sau</button><button type="button" class="ub-go">CẬP NHẬT</button></div>';
+      b.querySelector('.ub-go').addEventListener('click',doReload);
+      b.querySelector('.ub-later').addEventListener('click',function(){ b.classList.remove('show'); snoozeUntil=Date.now()+30*60*1000; });
       document.body.appendChild(b);
     }
-    b.querySelector('span').textContent='Đã có phiên bản mới '+nv+' (đang dùng '+V+').';
+    b.querySelector('.ub-txt span').textContent=nv+' (đang dùng '+V+') – bấm Cập nhật để dùng bản mới.';
+    var ins=document.getElementById('bcnInstall'); if(ins) ins.classList.remove('show');
     b.classList.add('show');
   }
   function start(){
@@ -10032,6 +10046,149 @@ body.ui-mobile #tabDashboard .desktop-dashboard-hero{border-radius:16px!importan
     syncRole();
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true}); else install();
+})();
+</script>
+
+<style id="v458-update-install-css">
+/* ===== V458: thẻ thông báo cập nhật (desktop + mobile) ===== */
+#bcnUpdateBar{position:fixed!important;left:50%!important;top:14px!important;transform:translateX(-50%)!important;z-index:6000!important;
+  display:none!important;align-items:center!important;gap:12px!important;padding:12px 14px!important;border-radius:16px!important;
+  background:linear-gradient(135deg,#1683dc 0%,#0b4a87 100%)!important;color:#fff!important;
+  font:500 13px/1.35 "Be Vietnam Pro",Arial,sans-serif!important;box-shadow:0 18px 40px -14px rgba(11,74,135,.65)!important;
+  width:min(560px,calc(100vw - 24px))!important;max-width:none!important}
+#bcnUpdateBar.show{display:flex!important;animation:ubIn .35s ease}
+@keyframes ubIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+#bcnUpdateBar .ub-ico{flex:0 0 38px;height:38px;border-radius:12px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+#bcnUpdateBar .ub-txt{flex:1;min-width:0}
+#bcnUpdateBar .ub-txt b{display:block;font-size:14px;font-weight:800}
+#bcnUpdateBar .ub-txt span{display:block;opacity:.9;font-size:12.5px}
+#bcnUpdateBar .ub-act{display:flex;gap:6px;flex:0 0 auto}
+#bcnUpdateBar button{border:0!important;border-radius:10px!important;min-height:36px!important;padding:0 12px!important;font-weight:700!important;font-size:12.5px!important;cursor:pointer;min-width:0!important;box-shadow:none!important}
+#bcnUpdateBar .ub-go{background:#22c55e!important;color:#fff!important}
+#bcnUpdateBar .ub-later{background:rgba(255,255,255,.16)!important;color:#fff!important}
+body.ui-mobile #bcnUpdateBar{top:auto!important;bottom:calc(var(--dock-h,72px) + env(safe-area-inset-bottom) + 12px)!important;flex-wrap:wrap!important}
+body.ui-mobile #bcnUpdateBar.show{animation:ubUp .35s ease}
+@keyframes ubUp{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+body.ui-mobile #bcnUpdateBar .ub-act{width:100%;justify-content:flex-end}
+body.ui-mobile #bcnUpdateBar .ub-act button{flex:1}
+body.bcn-on-login #bcnUpdateBar{top:14px!important;bottom:auto!important}
+
+/* ===== V458: gợi ý tạo biểu tượng trên màn hình chính (mobile) ===== */
+#bcnInstall{position:fixed;left:12px;right:12px;z-index:5900;display:none;
+  bottom:calc(var(--dock-h,72px) + env(safe-area-inset-bottom) + 12px);
+  padding:14px;border-radius:18px;background:#fff;color:#0f172a;border:1px solid #dbe3ec;
+  font:500 13px/1.45 "Be Vietnam Pro",Arial,sans-serif;box-shadow:0 22px 48px -18px rgba(15,23,42,.45)}
+#bcnInstall.show{display:block;animation:ubUp2 .35s ease}
+@keyframes ubUp2{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+body.bcn-on-login #bcnInstall{bottom:calc(env(safe-area-inset-bottom) + 14px)}
+#bcnInstall .in-head{display:flex;align-items:center;gap:12px}
+#bcnInstall .in-head img{width:46px;height:46px;border-radius:12px;box-shadow:0 6px 14px -8px rgba(0,0,0,.5)}
+#bcnInstall .in-head b{display:block;font-size:14.5px;font-weight:800}
+#bcnInstall .in-head span{display:block;color:#64748b;font-size:12.5px}
+#bcnInstall .in-close{margin-left:auto;align-self:flex-start;border:0;background:#f1f5f9;color:#475569;width:30px;height:30px;min-height:0!important;min-width:0!important;padding:0!important;border-radius:50%;font-size:16px;cursor:pointer}
+#bcnInstall .in-steps{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#f1f7fd;color:#0b4a87;font-size:13px}
+#bcnInstall .in-steps ol{margin:0;padding-left:18px}
+#bcnInstall .in-steps li{margin:3px 0}
+#bcnInstall .in-steps .k{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:#fff;border:1px solid #bfdbfe;font-weight:700;margin:0 2px}
+#bcnInstall .in-act{display:flex;gap:8px;margin-top:12px}
+#bcnInstall .in-act button{flex:1;min-height:40px!important;border-radius:12px!important;font-weight:700!important;font-size:13.5px!important;border:0!important;cursor:pointer}
+#bcnInstall .in-go{background:linear-gradient(135deg,#29a8f0,#1683dc)!important;color:#fff!important}
+#bcnInstall .in-later{background:#f1f5f9!important;color:#334155!important}
+</style>
+<script id="v458-install-js">
+/* ===== V458: gợi ý thêm biểu tượng ra màn hình chính khi chưa cài (chỉ trên điện thoại) ===== */
+(function(){
+  var KEY='bcn_install_snooze', APP_LINK='https://nhatgiang2004.github.io/bcn/index.html';
+  var deferred=null;
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; });
+  window.addEventListener('appinstalled',function(){ hide(); try{ localStorage.setItem(KEY,String(Date.now()+3650*864e5)); }catch(e){} });
+
+  function standalone(){
+    return window.navigator.standalone===true || (window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches));
+  }
+  function isPhone(){
+    var ua=navigator.userAgent||'';
+    return /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints>1&&/Macintosh/.test(ua)) || document.body.classList.contains('ui-mobile');
+  }
+  function isIOS(){ var ua=navigator.userAgent||''; return /iPhone|iPad|iPod/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/.test(ua)); }
+  function snoozed(){ try{ return Number(localStorage.getItem(KEY)||0)>Date.now(); }catch(e){ return false; } }
+  function hide(){ var b=document.getElementById('bcnInstall'); if(b) b.classList.remove('show'); }
+  function inAppsScript(){ return !/github\.io$/i.test(location.hostname); }
+
+  function steps(){
+    if(inAppsScript()){
+      return '<div class="in-steps">Để có biểu tượng đúng, mở app bằng link GitHub rồi thêm ra màn hình chính:<br><b>'+APP_LINK+'</b></div>';
+    }
+    if(isIOS()){
+      return '<div class="in-steps"><ol>'+
+        '<li>Mở bằng <b>Safari</b>.</li>'+
+        '<li>Bấm nút <span class="k">⬆︎</span> <b>Chia sẻ</b> ở thanh dưới (hoặc trên).</li>'+
+        '<li>Chọn <b>"Thêm vào MH chính"</b> rồi bấm <b>Thêm</b>.</li></ol></div>';
+    }
+    if(deferred) return '';
+    return '<div class="in-steps"><ol>'+
+      '<li>Bấm nút <span class="k">⋮</span> ở góc trên bên phải trình duyệt Chrome.</li>'+
+      '<li>Chọn <b>"Thêm vào màn hình chính"</b> hoặc <b>"Cài đặt ứng dụng"</b>.</li>'+
+      '<li>Bấm <b>Thêm</b> / <b>Cài đặt</b>.</li></ol></div>';
+  }
+
+  function updateShown(){ var u=document.getElementById('bcnUpdateBar'); return !!(u&&u.classList.contains('show')); }
+  function loggedIn(){ var lp=document.getElementById('loginPage'); return !lp||lp.classList.contains('hidden'); }
+  function show(){
+    if(standalone()||!isPhone()||snoozed()) return;
+    // Không che màn đăng nhập, không chồng lên thẻ cập nhật: chờ rồi thử lại
+    if(!loggedIn()||updateShown()){ setTimeout(show,5000); return; }
+    var b=document.getElementById('bcnInstall');
+    if(!b){ b=document.createElement('div'); b.id='bcnInstall'; b.setAttribute('role','dialog'); document.body.appendChild(b); }
+    var canPrompt=!!deferred && !inAppsScript();
+    b.innerHTML='<div class="in-head"><img src="./icon/vnpost-180.png?v=7" alt="" onerror="this.style.display=\'none\'">'+
+      '<div><b>Thêm biểu tượng ra màn hình chính</b><span>Mở app nhanh như ứng dụng, toàn màn hình.</span></div>'+
+      '<button type="button" class="in-close" aria-label="Đóng">✕</button></div>'+steps()+
+      '<div class="in-act"><button type="button" class="in-later">Để sau</button>'+
+      (canPrompt?'<button type="button" class="in-go">CÀI ĐẶT</button>':'<button type="button" class="in-go">ĐÃ HIỂU</button>')+'</div>';
+    function later(){ hide(); try{ localStorage.setItem(KEY,String(Date.now()+3*864e5)); }catch(e){} }
+    b.querySelector('.in-close').onclick=later;
+    b.querySelector('.in-later').onclick=later;
+    b.querySelector('.in-go').onclick=function(){
+      if(canPrompt&&deferred){
+        deferred.prompt();
+        deferred.userChoice.then(function(c){ if(c&&c.outcome==='accepted') hide(); deferred=null; }).catch(function(){});
+      } else { hide(); try{ localStorage.setItem(KEY,String(Date.now()+864e5)); }catch(e){} }
+    };
+    b.classList.add('show');
+  }
+  function syncLogin(){
+    var lp=document.getElementById('loginPage');
+    document.body.classList.toggle('bcn-on-login',!!lp&&!lp.classList.contains('hidden'));
+  }
+  window.bcnShowInstall=function(){ try{ localStorage.removeItem(KEY); }catch(e){} show(); };
+  function start(){ syncLogin(); setInterval(syncLogin,1000); setTimeout(show,4000); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+</script>
+
+<script id="v458-xem-10-dong">
+/* ===== V458: Xem / sửa – khung danh sách cao đúng 10 dòng, cuộn để xem tiếp, tiêu đề cố định ===== */
+(function(){
+  var ROWS=10;
+  function fit(){
+    var box=document.querySelector('#tabXem .table-scroll'); if(!box) return;
+    var head=box.querySelector('thead'), rows=box.querySelectorAll('#reportBody > tr');
+    if(!head||!rows.length){ box.style.maxHeight=''; return; }
+    if(box.offsetParent===null) return; // đang ẩn: đo lại khi mở
+    var h=head.getBoundingClientRect().height;
+    for(var i=0;i<Math.min(ROWS,rows.length);i++) h+=rows[i].getBoundingClientRect().height;
+    box.style.setProperty('max-height',Math.ceil(h+2)+'px','important');
+    box.style.setProperty('min-height','0','important');
+  }
+  function start(){
+    var body=document.getElementById('reportBody'); if(!body) return;
+    new MutationObserver(function(){ setTimeout(fit,30); }).observe(body,{childList:true});
+    var tab=document.getElementById('tabXem');
+    if(tab) new MutationObserver(function(){ setTimeout(fit,30); }).observe(tab,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('resize',function(){ setTimeout(fit,60); });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
 </script>
 </body>
