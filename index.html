@@ -9471,7 +9471,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V458";
+window.BCN_APP_VERSION = "V459";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -10015,26 +10015,30 @@ body.ui-mobile #tabDashboard .desktop-dashboard-hero{border-radius:16px!importan
     var old=btn.textContent; btn.disabled=true; btn.textContent='ĐANG TẠO PDF...';
     showMsg('raQuanMsg','Đang tạo file PDF (A4 ngang)...','warning');
     loadLib().then(function(lib){
-      // Bản sao không thu nhỏ, đặt ngoài màn hình để chụp đúng kích thước thật
+      /* V459: PDF giống hệt bảng đang hiển thị.
+         Chụp bản sao kích thước thật (không thu nhỏ), cùng CSS với màn hình; không chia trang giữa chừng.
+         Vừa A4 ngang thì dùng A4 ngang, dài hơn thì 1 trang PDF dài cùng bề rộng A4 ngang. */
       var holder=document.createElement('div');
-      holder.style.cssText='position:absolute;left:-20000px;top:0;background:#fff;padding:0;margin:0';
-      var box=document.createElement('div'); box.id='raQuanPrint'; box.style.cssText='padding:0!important;background:#fff';
+      holder.style.cssText='position:fixed;left:0;top:0;z-index:-1;background:#fff;padding:0;margin:0;pointer-events:none';
+      var box=document.createElement('div'); box.id='raQuanPrint';
+      box.style.cssText='padding:14px 16px!important;background:#fff;display:inline-block';
       var clone=page.cloneNode(true); clone.style.zoom=''; clone.style.margin='0';
       box.appendChild(clone); holder.appendChild(box); document.body.appendChild(holder);
-      var w=clone.scrollWidth, h=clone.scrollHeight;
-      // Trang ngang A4: 297 x 210 mm, lề 8 mm
-      var pageW=281, scale=pageW/w;
-      var landscapeRowsOk=h*scale<=194;
+      var w=box.scrollWidth, h=box.scrollHeight;
+      var A4W=841.89, A4H=595.28, M=14;                 // điểm (pt); lề ~5 mm
+      var innerW=A4W-2*M, needH=innerW*h/w+2*M;
+      var pageH=Math.max(A4H,needH);
+      var fmt=[A4W,pageH];
       return lib().set({
-        margin:[8,8,8,8],
+        margin:[M,M,M,M],
         filename:fileName(),
         image:{type:'jpeg',quality:0.98},
-        html2canvas:{scale:2,backgroundColor:'#ffffff',width:w,windowWidth:w},
-        jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
-        pagebreak:{mode:['css','legacy'],avoid:['tr','.rq-org','.rq-title','.rq-sub']}
-      }).from(clone).save().then(function(){
+        html2canvas:{scale:2,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:w+40,width:w,height:h,useCORS:true},
+        jsPDF:{unit:'pt',format:fmt,orientation:fmt[0]>fmt[1]?'landscape':'portrait'},
+        pagebreak:{mode:[]}
+      }).from(box).save().then(function(){
         holder.remove();
-        showMsg('raQuanMsg','Đã tạo file PDF '+fileName()+(landscapeRowsOk?'':' (nhiều trang)')+'.','success');
+        showMsg('raQuanMsg','Đã tạo file PDF '+fileName()+(needH>A4H?' (1 trang dài, giữ nguyên bố cục).':' (A4 ngang).'),'success');
       },function(e){ holder.remove(); throw e; });
     }).catch(function(){
       showMsg('raQuanMsg','Không tải được công cụ tạo PDF. Đang mở hộp In – chọn "Lưu dưới dạng PDF" (Save as PDF).','warning');
