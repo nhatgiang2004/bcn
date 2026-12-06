@@ -2157,6 +2157,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
             <button id="btnRefreshRaQuan" class="btn-green" type="button">XEM BÁO CÁO</button>
             <button id="btnPrintRaQuan" class="btn-gray" type="button">🖨️ IN</button>
             <button id="btnExcelRaQuan" class="btn-gray" type="button">📥 XUẤT EXCEL</button>
+            <button id="btnPdfRaQuan" class="btn-gray" type="button">📄 XUẤT PDF</button>
             <button id="btnRefreshTongHop" class="btn-gray" type="button" title="Dựng lại sheet TONGHOP từ BAO_CAO">🔄 LÀM MỚI DỮ LIỆU</button>
           </div>
         </div>
@@ -9470,7 +9471,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V456";
+window.BCN_APP_VERSION = "V457";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
@@ -9886,6 +9887,151 @@ body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
     setInterval(syncRole,1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,50); },{once:true}); else setTimeout(start,50);
+})();
+</script>
+
+<style id="v457-mobile-mau-css">
+/* ===== V457-1: Thẻ thông tin đăng nhập (mobile) – mảng màu gợi ý ===== */
+body.ui-mobile #mobileUserInfoSource{
+  background:linear-gradient(135deg,#29a8f0 0%,#1683dc 55%,#0b4a87 100%)!important;
+  border:0!important;box-shadow:0 12px 26px -14px rgba(22,131,220,.75)!important;
+  position:relative;overflow:hidden;padding:14px 14px!important;border-radius:18px!important;
+}
+body.ui-mobile #mobileUserInfoSource::after{
+  content:"";position:absolute;right:-30px;top:-40px;width:130px;height:130px;border-radius:50%;
+  background:rgba(255,255,255,.12);pointer-events:none;
+}
+body.ui-mobile #mobileUserInfoSource::before{
+  background:rgba(255,255,255,.22)!important;border:2px solid rgba(255,255,255,.55);
+  color:#fff!important;width:46px!important;height:46px!important;font-size:16px!important;
+}
+body.ui-mobile #mobileUserInfoSource .val{color:rgba(255,255,255,.88)!important}
+body.ui-mobile #mobileUserInfoSource .info:nth-child(1) .val{color:#fff!important;font-size:16px!important;font-weight:800!important}
+body.ui-mobile #mobileUserInfoSource .info:nth-child(3) .val::before{color:rgba(255,255,255,.6)!important}
+body.ui-mobile #mobileUserInfoSource .info:nth-child(4) .val{
+  background:var(--role-bg,#1db67a)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35);
+  box-shadow:0 4px 10px -6px rgba(0,0,0,.5);position:relative;z-index:1;
+}
+body.ui-mobile #mobileUserInfoSource[data-role="ADMIN"]{--role-bg:linear-gradient(135deg,#9473f8,#6849dd)}
+body.ui-mobile #mobileUserInfoSource[data-role="ADMIN1"]{--role-bg:linear-gradient(135deg,#fb8c2e,#ea6413)}
+body.ui-mobile #mobileUserInfoSource[data-role="NHANVIEN"]{--role-bg:linear-gradient(135deg,#1db67a,#0e8a57)}
+
+/* ===== V457-2: Xem / sửa – danh sách cuộn, giữ nguyên dòng tiêu đề ===== */
+#tabXem .table-scroll{max-height:calc(100vh - 220px);overflow:auto!important;-webkit-overflow-scrolling:touch}
+body.ui-mobile #tabXem .table-scroll{
+  max-height:calc(100dvh - 64px - var(--dock-h,72px) - env(safe-area-inset-bottom) - 28px)!important;
+  min-height:260px;border:1px solid var(--line,#e2e8f0);
+}
+#tabXem .table-scroll thead th{
+  position:sticky!important;top:0!important;z-index:5!important;
+  background:linear-gradient(180deg,#0f6cc7,#0b4a87)!important;color:#fff!important;
+  box-shadow:0 2px 0 rgba(15,23,42,.08);
+}
+body.ui-mobile #tabXem table{font-size:13px}
+body.ui-mobile #tabXem th,body.ui-mobile #tabXem td{padding:9px 10px!important}
+body.ui-mobile #tabXem tbody tr:nth-child(even) > td{background:#f8fbff}
+
+/* ===== V457-3: Dashboard phân tích – 4 mảng màu gợi ý ===== */
+#tabDashboard .dashboard-metric{
+  border:0!important;color:#fff;border-radius:16px!important;background:var(--mg)!important;
+  box-shadow:0 12px 24px -14px var(--msh)!important;
+}
+#tabDashboard .dashboard-metric::before{display:none!important}
+#tabDashboard .dashboard-metric::after{
+  content:"";position:absolute;right:-28px;bottom:-36px;width:115px;height:115px;border-radius:50%;
+  background:rgba(255,255,255,.13);pointer-events:none;
+}
+#tabDashboard .dashboard-kpi-qty{--mg:linear-gradient(135deg,#29a8f0 0%,#1683dc 100%);--msh:rgba(22,131,220,.6)}
+#tabDashboard .dashboard-kpi-revenue{--mg:linear-gradient(135deg,#1db67a 0%,#0e8a57 100%);--msh:rgba(14,138,87,.6)}
+#tabDashboard .dashboard-kpi-unit{--mg:linear-gradient(135deg,#fb8c2e 0%,#ea6413 100%);--msh:rgba(234,100,19,.6)}
+#tabDashboard .dashboard-kpi-employee{--mg:linear-gradient(135deg,#9473f8 0%,#6849dd 100%);--msh:rgba(104,73,221,.6)}
+#tabDashboard .dashboard-metric span{color:rgba(255,255,255,.95)!important;font-weight:700!important}
+#tabDashboard .dashboard-metric strong{color:#fff!important;font-size:27px!important;font-weight:800!important;letter-spacing:-.5px}
+#tabDashboard .dashboard-metric small{color:rgba(255,255,255,.85)!important}
+#tabDashboard .dashboard-kpi-icon{background:rgba(255,255,255,.22)!important;color:#fff!important;border:0!important}
+#tabDashboard .desktop-dashboard-hero{background:linear-gradient(120deg,#0b4a87 0%,#1683dc 60%,#29a8f0 100%)!important}
+#tabDashboard .dashboard-chart-card{border-radius:16px!important;border-top:4px solid var(--cc,#1683dc)!important}
+#tabDashboard .dashboard-chart-card:nth-child(5n+2){--cc:#0e8a57}
+#tabDashboard .dashboard-chart-card:nth-child(5n+3){--cc:#ea6413}
+#tabDashboard .dashboard-chart-card:nth-child(5n+4){--cc:#6849dd}
+#tabDashboard .dashboard-chart-card:nth-child(5n+5){--cc:#0ea5e9}
+#tabDashboard .dashboard-chart-card h3{display:flex;align-items:center;gap:8px}
+#tabDashboard .dashboard-chart-card h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--cc,#1683dc)}
+body.ui-mobile #tabDashboard .dashboard-metrics{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+body.ui-mobile #tabDashboard .dashboard-metric{padding:13px 14px 12px!important;border-radius:14px!important}
+body.ui-mobile #tabDashboard .dashboard-metric strong{font-size:21px!important}
+body.ui-mobile #tabDashboard .dashboard-metric small{font-size:11px!important}
+body.ui-mobile #tabDashboard .desktop-dashboard-hero{border-radius:16px!important}
+</style>
+<script id="v457-mobile-mau-js">
+/* ===== V457: màu thẻ người dùng theo quyền, bảng màu biểu đồ Dashboard, xuất PDF BC Ra quân ===== */
+(function(){
+  // Màu vai trò cho thẻ thông tin đăng nhập
+  function syncRole(){
+    var card=document.getElementById('mobileUserInfoSource'); if(!card) return;
+    var r=''; try{ r=(typeof USER!=='undefined'&&USER)?String(USER.role||'').toUpperCase():''; }catch(e){}
+    if(card.getAttribute('data-role')!==r) card.setAttribute('data-role',r);
+  }
+  setInterval(syncRole,1000);
+
+  // Bảng màu biểu đồ Dashboard theo mảng màu gợi ý
+  var PALETTE=['#1683dc','#0e8a57','#ea6413','#6849dd','#29a8f0','#1db67a','#fb8c2e','#9473f8','#0d9488','#db2777','#d97706','#475569'];
+  try{ window.dashboardItemColor=function(i){ return PALETTE[Math.abs(Number(i)||0)%PALETTE.length]; }; }catch(e){}
+
+  // ===== XUẤT PDF BC RA QUÂN =====
+  var H2P='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+  function loadLib(){
+    return new Promise(function(ok,fail){
+      if(window.html2pdf) return ok(window.html2pdf);
+      var sc=document.createElement('script'); sc.src=H2P; sc.async=true;
+      var t=setTimeout(function(){ fail(new Error('timeout')); },20000);
+      sc.onload=function(){ clearTimeout(t); window.html2pdf?ok(window.html2pdf):fail(new Error('no lib')); };
+      sc.onerror=function(){ clearTimeout(t); fail(new Error('load error')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function fileName(){
+    var f=(document.getElementById('raQuanFrom')||{}).value||'', t=(document.getElementById('raQuanTo')||{}).value||'';
+    return 'BC_RaQuan_'+f+'_'+t+'.pdf';
+  }
+  function exportPdf(){
+    var page=document.querySelector('#raQuanPrint .rq-page');
+    var btn=document.getElementById('btnPdfRaQuan');
+    if(!page||!page.querySelector('table')){ showMsg('raQuanMsg','Bấm XEM BÁO CÁO trước khi xuất PDF.','warning'); return; }
+    var old=btn.textContent; btn.disabled=true; btn.textContent='ĐANG TẠO PDF...';
+    showMsg('raQuanMsg','Đang tạo file PDF (A4 ngang)...','warning');
+    loadLib().then(function(lib){
+      // Bản sao không thu nhỏ, đặt ngoài màn hình để chụp đúng kích thước thật
+      var holder=document.createElement('div');
+      holder.style.cssText='position:absolute;left:-20000px;top:0;background:#fff;padding:0;margin:0';
+      var box=document.createElement('div'); box.id='raQuanPrint'; box.style.cssText='padding:0!important;background:#fff';
+      var clone=page.cloneNode(true); clone.style.zoom=''; clone.style.margin='0';
+      box.appendChild(clone); holder.appendChild(box); document.body.appendChild(holder);
+      var w=clone.scrollWidth, h=clone.scrollHeight;
+      // Trang ngang A4: 297 x 210 mm, lề 8 mm
+      var pageW=281, scale=pageW/w;
+      var landscapeRowsOk=h*scale<=194;
+      return lib().set({
+        margin:[8,8,8,8],
+        filename:fileName(),
+        image:{type:'jpeg',quality:0.98},
+        html2canvas:{scale:2,backgroundColor:'#ffffff',width:w,windowWidth:w},
+        jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
+        pagebreak:{mode:['css','legacy'],avoid:['tr','.rq-org','.rq-title','.rq-sub']}
+      }).from(clone).save().then(function(){
+        holder.remove();
+        showMsg('raQuanMsg','Đã tạo file PDF '+fileName()+(landscapeRowsOk?'':' (nhiều trang)')+'.','success');
+      },function(e){ holder.remove(); throw e; });
+    }).catch(function(){
+      showMsg('raQuanMsg','Không tải được công cụ tạo PDF. Đang mở hộp In – chọn "Lưu dưới dạng PDF" (Save as PDF).','warning');
+      var p=document.getElementById('btnPrintRaQuan'); if(p) p.click();
+    }).then(function(){ btn.disabled=false; btn.textContent=old; });
+  }
+  function install(){
+    var b=document.getElementById('btnPdfRaQuan'); if(b) b.addEventListener('click',exportPdf);
+    syncRole();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true}); else install();
 })();
 </script>
 </body>
