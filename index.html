@@ -2158,6 +2158,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
             <button id="btnPrintRaQuan" class="btn-gray" type="button">🖨️ IN</button>
             <button id="btnExcelRaQuan" class="btn-gray" type="button">📥 XUẤT EXCEL</button>
             <button id="btnPdfRaQuan" class="btn-gray" type="button">📄 XUẤT PDF</button>
+            <button id="btnZaloRaQuan" class="btn-gray" type="button">📤 GỬI ZALO</button>
             <button id="btnRefreshTongHop" class="btn-gray" type="button" title="Dựng lại sheet TONGHOP từ BAO_CAO">🔄 LÀM MỚI DỮ LIỆU</button>
           </div>
         </div>
@@ -9514,7 +9515,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V463";
+window.BCN_APP_VERSION = "V464";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
 window.BCN_SERVER_MIN = "V461";
 (function(){
@@ -10093,7 +10094,7 @@ body.ui-mobile #tabDashboard .desktop-dashboard-hero{border-radius:16px!importan
     }).then(function(){ btn.disabled=false; btn.textContent=old; });
   }
   function install(){
-    var b=document.getElementById('btnPdfRaQuan'); if(b) b.addEventListener('click',exportPdf);
+    /* V464: nút PDF do module v464-pdf-zalo xử lý (vẽ trực tiếp bảng đang hiển thị) */
     syncRole();
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true}); else install();
@@ -10490,6 +10491,266 @@ body.ui-mobile #tabDanhGia .wk{gap:6px;height:210px}
     el('dgSvcLegend').innerHTML=groupOrder.map(function(g){ return '<span><span class="lg-dot" style="background:'+groupColor[g]+'"></span>'+esc(g)+'</span>'; }).join('');
   }
   window.bcnDanhGiaCharts_=function(d){ last=d; showAll={point:false,svc:false}; try{ render(d); }catch(e){ console.error('Biểu đồ đánh giá:',e); } };
+})();
+</script>
+
+<style id="v464-pdf-zalo-css">
+#bcnShare{position:fixed;inset:0;z-index:7000;display:none;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.45)}
+#bcnShare.show{display:flex}
+#bcnShare .sh-card{width:min(460px,100%);margin:0 0 env(safe-area-inset-bottom);background:#fff;border-radius:20px 20px 0 0;padding:18px 16px 16px;
+  font:500 13.5px/1.45 "Be Vietnam Pro",Arial,sans-serif;color:#0f172a;box-shadow:0 -10px 40px -10px rgba(0,0,0,.4);animation:shUp .3s ease}
+@media (min-width:700px){#bcnShare{align-items:center}#bcnShare .sh-card{border-radius:20px;margin:0}}
+@keyframes shUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+#bcnShare .sh-file{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#f1f7fd;margin:10px 0 14px}
+#bcnShare .sh-file i{flex:0 0 44px;height:52px;border-radius:8px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font:800 12px/52px Arial;text-align:center;font-style:normal}
+#bcnShare .sh-file b{display:block;word-break:break-all}
+#bcnShare .sh-file span{color:#64748b;font-size:12.5px}
+#bcnShare .sh-btns{display:grid;gap:8px}
+#bcnShare .sh-btns button{min-height:46px!important;border:0!important;border-radius:12px!important;font-weight:800!important;font-size:14px!important;cursor:pointer}
+#bcnShare .sh-zalo{background:linear-gradient(135deg,#0068ff,#0047b3)!important;color:#fff!important}
+#bcnShare .sh-dl{background:#e2e8f0!important;color:#0f172a!important}
+#bcnShare .sh-x{background:transparent!important;color:#64748b!important;min-height:38px!important}
+#bcnShare .sh-note{margin-top:10px;font-size:12.5px;color:#475569;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px}
+</style>
+<script id="v464-pdf-zalo">
+/* ===== V464: PDF BC Ra quân vẽ trực tiếp từ bảng đang hiển thị + gửi qua app Zalo (bảng Chia sẻ của máy) =====
+   Không dùng thư viện ngoài: đọc vị trí/kiểu chữ/màu/đường kẻ của từng ô trên màn hình rồi vẽ lại, ghi file PDF. */
+(function(){
+  function el(id){ return document.getElementById(id); }
+  function fileName(){
+    var f=(el('raQuanFrom')||{}).value||'', t=(el('raQuanTo')||{}).value||'';
+    function d(x){ var p=x.split('-'); return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:x; }
+    return 'BC_RaQuan_'+d(f)+'_den_'+d(t)+'.pdf';
+  }
+  function transparent(c){ return !c||c==='transparent'||/rgba\([^)]*,\s*0\)$/.test(c); }
+
+  /* ---- Vẽ phần nội dung .rq-page lên canvas ---- */
+  function renderCanvas(page){
+    var oldZoom=page.style.zoom; page.style.zoom='1';
+    try{
+      var base=page.getBoundingClientRect();
+      var PAD=18, W=Math.ceil(page.scrollWidth)+PAD*2, H=Math.ceil(page.scrollHeight)+PAD*2;
+      var S=2.5; if(W*H*S*S>15.5e6) S=Math.max(1,Math.sqrt(15.5e6/(W*H)));   // giới hạn canvas của iPhone
+      var cv=document.createElement('canvas'); cv.width=Math.round(W*S); cv.height=Math.round(H*S);
+      var g=cv.getContext('2d'); g.scale(S,S); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.textBaseline='middle';
+      function box(e){ var r=e.getBoundingClientRect(); return {x:r.left-base.left+PAD,y:r.top-base.top+PAD,w:r.width,h:r.height}; }
+      function font(cs){ return (cs.fontStyle||'normal')+' '+(cs.fontWeight||'400')+' '+cs.fontSize+' '+cs.fontFamily; }
+      function text(e,b,cs,clip){
+        var lines=(e.innerText||'').split('\n').map(function(t){return t.trim();}).filter(Boolean);
+        if(!lines.length) return;
+        g.save();
+        if(clip){ g.beginPath(); g.rect(b.x,b.y,b.w,b.h); g.clip(); }
+        g.font=font(cs); g.fillStyle=cs.color||'#000';
+        var pl=parseFloat(cs.paddingLeft)||0, pr=parseFloat(cs.paddingRight)||0;
+        var al=cs.textAlign; if(al==='start'||al==='-webkit-left'||al==='justify') al='left'; if(al==='end'||al==='-webkit-right') al='right'; if(al==='-webkit-center') al='center';
+        var lh=parseFloat(cs.lineHeight); if(!lh) lh=parseFloat(cs.fontSize)*1.2;
+        var y0=b.y+b.h/2-(lines.length-1)*lh/2;
+        lines.forEach(function(t,i){
+          var x=al==='right'?b.x+b.w-pr:(al==='center'?b.x+b.w/2:b.x+pl);
+          g.textAlign=al==='right'?'right':(al==='center'?'center':'left');
+          g.fillText(t,x,y0+i*lh);
+        });
+        g.restore();
+      }
+      function borders(b,cs){
+        [['Top',b.x,b.y,b.x+b.w,b.y],['Bottom',b.x,b.y+b.h,b.x+b.w,b.y+b.h],['Left',b.x,b.y,b.x,b.y+b.h],['Right',b.x+b.w,b.y,b.x+b.w,b.y+b.h]].forEach(function(s){
+          var wd=parseFloat(cs['border'+s[0]+'Width'])||0; if(!wd||cs['border'+s[0]+'Style']==='none') return;
+          g.strokeStyle=cs['border'+s[0]+'Color']; g.lineWidth=wd; g.beginPath(); g.moveTo(s[1],s[2]); g.lineTo(s[3],s[4]); g.stroke();
+        });
+      }
+      // tiêu đề phía trên bảng
+      page.querySelectorAll('.rq-org,.rq-title,.rq-sub').forEach(function(e){ var cs=getComputedStyle(e); text(e,box(e),cs,false); });
+      // các ô bảng
+      var tbl=page.querySelector('table');
+      if(tbl){
+        var cells=tbl.querySelectorAll('th,td');
+        cells.forEach(function(c){ var cs=getComputedStyle(c), b=box(c); var bg=cs.backgroundColor; if(!transparent(bg)){ g.fillStyle=bg; g.fillRect(b.x,b.y,b.w,b.h); } });
+        cells.forEach(function(c){ var cs=getComputedStyle(c); text(c,box(c),cs,true); });
+        cells.forEach(function(c){ borders(box(c),getComputedStyle(c)); });
+        borders(box(tbl),getComputedStyle(tbl));
+      }
+      return {canvas:cv,w:W,h:H};
+    } finally { page.style.zoom=oldZoom; }
+  }
+
+  /* ---- Ghi file PDF (1 trang, ảnh JPEG) ---- */
+  function makePdf(cv,w,h){
+    var A4W=841.89, A4H=595.28, M=14;
+    var innerW=A4W-2*M, imgH=innerW*h/w, pageH=Math.max(A4H,imgH+2*M);
+    var jpg=atob(cv.toDataURL('image/jpeg',0.95).split(',')[1]);
+    var img=new Uint8Array(jpg.length); for(var i=0;i<jpg.length;i++) img[i]=jpg.charCodeAt(i);
+    var enc=new TextEncoder(), parts=[], offs=[], len=0;
+    function put(x){ var b=typeof x==='string'?enc.encode(x):x; parts.push(b); len+=b.length; }
+    function obj(n,body){ offs[n]=len; put(n+' 0 obj\n'+body+'\nendobj\n'); }
+    put('%PDF-1.4\n%âãÏÓ\n'.replace(/[\u0080-ÿ]/g,'X'));
+    obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+    obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+    obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+A4W.toFixed(2)+' '+pageH.toFixed(2)+']/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>');
+    offs[4]=len; put('4 0 obj\n<</Type/XObject/Subtype/Image/Width '+cv.width+'/Height '+cv.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+img.length+'>>\nstream\n'); put(img); put('\nendstream\nendobj\n');
+    var cmd='q '+innerW.toFixed(2)+' 0 0 '+imgH.toFixed(2)+' '+M+' '+(pageH-M-imgH).toFixed(2)+' cm /Im0 Do Q';
+    obj(5,'<</Length '+cmd.length+'>>\nstream\n'+cmd+'\nendstream');
+    var xref=len, x='xref\n0 6\n0000000000 65535 f \n';
+    for(var n=1;n<=5;n++) x+=String(offs[n]).padStart(10,'0')+' 00000 n \n';
+    put(x+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');
+    return {blob:new Blob(parts,{type:'application/pdf'}),longPage:pageH>A4H+1};
+  }
+
+  function build(){
+    var page=document.querySelector('#raQuanPrint .rq-page');
+    if(!page||!page.querySelector('table')) throw new Error('Bấm XEM BÁO CÁO trước khi xuất PDF.');
+    var r=renderCanvas(page), pdf=makePdf(r.canvas,r.w,r.h);
+    return {file:new File([pdf.blob],fileName(),{type:'application/pdf'}),blob:pdf.blob,longPage:pdf.longPage};
+  }
+  function download(blob,name){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },2000);
+  }
+  function ready(){ return (document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve(); }
+
+  function exportPdf(){
+    var btn=el('btnPdfRaQuan'); btn.disabled=true;
+    ready().then(function(){
+      var r=build(); download(r.blob,r.file.name);
+      showMsg('raQuanMsg','Đã tạo file '+r.file.name+(r.longPage?' (1 trang dài, giữ nguyên bố cục).':' (A4 ngang).'),'success');
+    }).catch(function(e){ showMsg('raQuanMsg',e&&e.message?e.message:'Không tạo được PDF.','error'); })
+      .then(function(){ btn.disabled=false; });
+  }
+
+  /* ---- Gửi qua app Zalo: mở bảng Chia sẻ của điện thoại với file PDF đính kèm ---- */
+  function canShareFile(f){ try{ return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})); }catch(e){ return false; } }
+  function sheet(r){
+    var d=el('bcnShare');
+    if(!d){ d=document.createElement('div'); d.id='bcnShare'; document.body.appendChild(d);
+      d.addEventListener('click',function(e){ if(e.target===d) d.classList.remove('show'); }); }
+    var share=canShareFile(r.file);
+    var kb=Math.max(1,Math.round(r.blob.size/1024));
+    d.innerHTML='<div class="sh-card"><b style="font-size:16px">Gửi báo cáo qua Zalo</b>'+
+      '<div class="sh-file"><i>PDF</i><div><b>'+escapeHtml(r.file.name)+'</b><span>'+kb+' KB · '+(r.longPage?'1 trang dài':'A4 ngang')+'</span></div></div>'+
+      '<div class="sh-btns">'+
+        (share?'<button type="button" class="sh-zalo">📤 GỬI QUA ZALO</button>':'')+
+        '<button type="button" class="sh-dl">⬇ TẢI FILE PDF VỀ MÁY</button>'+
+        '<button type="button" class="sh-x">Đóng</button></div>'+
+      (share?'<div class="sh-note">Bấm <b>Gửi qua Zalo</b> → chọn biểu tượng <b>Zalo</b> trong bảng chia sẻ → chọn người/nhóm và gửi. File được gửi bằng <b>app Zalo</b> trên máy.</div>'
+            :'<div class="sh-note">Thiết bị/trình duyệt này không hỗ trợ chia sẻ file trực tiếp. Bấm <b>Tải file</b>, sau đó mở <b>app Zalo</b> (điện thoại hoặc Zalo PC) → chọn cuộc trò chuyện → bấm 📎 <b>Đính kèm</b> → chọn file <b>'+escapeHtml(r.file.name)+'</b>.'+
+              (/github\.io$/i.test(location.hostname)?'':' Mẹo: mở app bằng biểu tượng/link GitHub để dùng được nút Gửi qua Zalo.')+'</div>')+
+      '</div>';
+    var z=d.querySelector('.sh-zalo');
+    if(z) z.onclick=function(){
+      navigator.share({files:[r.file],title:r.file.name,text:'Bảng tổng hợp kết quả ra quân'})
+        .then(function(){ d.classList.remove('show'); showMsg('raQuanMsg','Đã mở bảng chia sẻ để gửi '+r.file.name+'.','success'); })
+        .catch(function(e){ if(e&&e.name==='AbortError') return; showMsg('raQuanMsg','Không chia sẻ được: '+(e&&e.message||'')+'. Hãy tải file rồi đính kèm trong Zalo.','error'); });
+    };
+    d.querySelector('.sh-dl').onclick=function(){ download(r.blob,r.file.name); };
+    d.querySelector('.sh-x').onclick=function(){ d.classList.remove('show'); };
+    d.classList.add('show');
+  }
+  function sendZalo(){
+    var btn=el('btnZaloRaQuan'); btn.disabled=true;
+    ready().then(function(){ sheet(build()); })
+      .catch(function(e){ showMsg('raQuanMsg',e&&e.message?e.message:'Không tạo được PDF.','error'); })
+      .then(function(){ btn.disabled=false; });
+  }
+  window.bcnRaQuanPdf=function(){ return build(); };   // dùng để kiểm tra
+  function install(){
+    var b=el('btnPdfRaQuan'); if(b) b.addEventListener('click',exportPdf);
+    var z=el('btnZaloRaQuan'); if(z) z.addEventListener('click',sendZalo);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true}); else install();
+})();
+</script>
+
+<style id="v464-theme-css">
+/* ===== V464: BỘ MÀU GIAO DIỆN (Tham số → Giao diện). Chỉ áp dụng khi chọn bộ màu khác mặc định. ===== */
+html[data-theme] .summary{background:linear-gradient(135deg,var(--t1),var(--t2))!important}
+html[data-theme] body.ui-mobile #appPage > .title{background:linear-gradient(135deg,var(--t1),var(--t2))!important}
+html[data-theme] #appPage > .nav{background:linear-gradient(180deg,var(--s1) 0%,var(--s2) 100%)!important}
+html[data-theme] .desktop-dashboard-hero,html[data-theme] #tabDashboard .desktop-dashboard-hero{
+  background:radial-gradient(80% 120% at 100% 0%,rgba(255,255,255,.18) 0,transparent 60%),linear-gradient(120deg,var(--t2) 0%,var(--t1) 60%,var(--t3) 100%)!important}
+html[data-theme] #loginPage > .login-brand{
+  background:radial-gradient(120% 80% at 0% 0%,rgba(255,255,255,.16) 0,transparent 60%),linear-gradient(160deg,var(--t1) 0%,var(--t2) 100%)!important}
+html[data-theme] body.ui-mobile #mobileUserInfoSource{background:linear-gradient(135deg,var(--t3) 0%,var(--t1) 55%,var(--t2) 100%)!important;box-shadow:0 12px 26px -14px var(--t1)!important}
+html[data-theme] #mobileUserInfoSource::before{background:linear-gradient(135deg,var(--t1),var(--t2))}
+html[data-theme] body.ui-mobile #mobileUserInfoSource::before{background:rgba(255,255,255,.22)!important}
+html[data-theme] #tabXem .table-scroll thead th{background:linear-gradient(180deg,var(--t1),var(--t2))!important}
+html[data-theme] #bcnUpdateBar{background:linear-gradient(135deg,var(--t1) 0%,var(--t2) 100%)!important}
+html[data-theme] #tabSetting .st-tab.on{color:var(--brand)!important;border-bottom-color:var(--brand)!important;background:var(--brand-50)!important}
+html[data-theme] #tabRaQuan .rq-card{border-left-color:var(--brand)}
+html[data-theme] #tabRaQuan .rq-chip.on{background:var(--brand-50);border-color:var(--brand-100);color:var(--brand-700)}
+html[data-theme] #tabRaQuan .rq-pick-count{background:var(--brand-50);color:var(--brand)}
+#thPanel .th-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+#thPanel .th-item{position:relative;border:2px solid var(--line,#e2e8f0);border-radius:14px;background:#fff;padding:0;overflow:hidden;cursor:pointer;text-align:left;
+  min-height:0!important;box-shadow:none!important;transition:transform .12s,border-color .12s}
+#thPanel .th-item:hover{transform:translateY(-2px)}
+#thPanel .th-item.on{border-color:var(--brand,#0b5cad);box-shadow:0 8px 20px -12px var(--brand,#0b5cad)!important}
+#thPanel .th-prev{display:grid;grid-template-columns:28% 1fr;height:74px}
+#thPanel .th-side{background:linear-gradient(180deg,var(--ps1),var(--ps2))}
+#thPanel .th-main{background:#f4f6fb;padding:8px;display:flex;flex-direction:column;gap:6px}
+#thPanel .th-bar{height:16px;border-radius:6px;background:linear-gradient(135deg,var(--pt1),var(--pt2))}
+#thPanel .th-dots{display:flex;gap:5px}
+#thPanel .th-dots i{flex:1;height:14px;border-radius:5px;background:var(--pt3)}
+#thPanel .th-dots i:nth-child(2){background:var(--pa)}
+#thPanel .th-dots i:nth-child(3){background:var(--pl)}
+#thPanel .th-name{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;font-weight:700;font-size:13.5px;color:#0f172a}
+#thPanel .th-name em{font-style:normal;font-size:11px;color:#fff;background:var(--brand,#0b5cad);border-radius:999px;padding:2px 8px;visibility:hidden}
+#thPanel .th-item.on .th-name em{visibility:visible}
+</style>
+<script id="v464-theme-js">
+/* ===== V464: bộ màu giao diện – lưu trên từng máy (localStorage) ===== */
+(function(){
+  var KEY='bcn_theme_v1';
+  var THEMES={
+    blue:   {name:'Xanh dương (mặc định)',t1:'#0b5cad',t2:'#083f78',t3:'#29a8f0',s1:'#0b2447',s2:'#0a1b33',b600:'#0a4f96',b50:'#eef5fd',b100:'#d9e9fb',acc:'#f5a623',meta:'#0b4a87'},
+    green:  {name:'Xanh lá',t1:'#0e8a57',t2:'#065f3b',t3:'#1db67a',s1:'#062e22',s2:'#04201a',b600:'#0b7449',b50:'#e7f6ef',b100:'#c9ecda',acc:'#f5a623',meta:'#065f3b'},
+    orange: {name:'Cam',t1:'#ea6413',t2:'#b4480a',t3:'#fb8c2e',s1:'#3a1d0b',s2:'#2a1406',b600:'#cf560f',b50:'#fff1e7',b100:'#ffdcc4',acc:'#0b5cad',meta:'#b4480a'},
+    purple: {name:'Tím',t1:'#6849dd',t2:'#4a2fb3',t3:'#9473f8',s1:'#221748',s2:'#170f33',b600:'#5a3cc8',b50:'#f1edff',b100:'#e0d7ff',acc:'#f5a623',meta:'#4a2fb3'},
+    red:    {name:'Đỏ Bưu điện',t1:'#c8102e',t2:'#8e0b20',t3:'#ef4444',s1:'#3a0a12',s2:'#26060c',b600:'#a80d27',b50:'#fdecef',b100:'#f9cfd6',acc:'#f5a623',meta:'#8e0b20'},
+    teal:   {name:'Xanh ngọc',t1:'#0d9488',t2:'#0f6b63',t3:'#2dd4bf',s1:'#06302c',s2:'#04211e',b600:'#0b7f75',b50:'#e6f7f5',b100:'#c3ece7',acc:'#f5a623',meta:'#0f6b63'},
+    slate:  {name:'Than chì',t1:'#334155',t2:'#1e293b',t3:'#64748b',s1:'#0f172a',s2:'#020617',b600:'#273449',b50:'#eef2f7',b100:'#dbe3ec',acc:'#f5a623',meta:'#1e293b'}
+  };
+  function get(){ try{ var k=localStorage.getItem(KEY); return THEMES[k]?k:'blue'; }catch(e){ return 'blue'; } }
+  function apply(k){
+    var t=THEMES[k]||THEMES.blue, r=document.documentElement;
+    var vars={'--t1':t.t1,'--t2':t.t2,'--t3':t.t3,'--s1':t.s1,'--s2':t.s2,'--brand':t.t1,'--brand-600':t.b600,'--brand-700':t.t2,'--brand-50':t.b50,'--brand-100':t.b100,'--accent':t.acc};
+    if(k==='blue'){ r.removeAttribute('data-theme'); Object.keys(vars).forEach(function(v){ r.style.removeProperty(v); }); }
+    else { r.setAttribute('data-theme',k); Object.keys(vars).forEach(function(v){ r.style.setProperty(v,vars[v]); }); }
+    var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content',t.meta);
+  }
+  apply(get());
+  window.bcnSetTheme=function(k){ try{ localStorage.setItem(KEY,k); }catch(e){} apply(k); paint(); };
+
+  function paint(){
+    var cur=get();
+    document.querySelectorAll('#thPanel .th-item').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-k')===cur); });
+  }
+  function build(){
+    var page=document.querySelector('#tabSetting .setting-page'), tabs=page&&page.querySelector('.st-tabs');
+    if(!tabs){ return false; }
+    if(document.getElementById('thPanel')) return true;
+    var tb=document.createElement('button'); tb.type='button'; tb.className='st-tab'; tb.setAttribute('data-p','theme'); tb.textContent='Giao diện';
+    var menuTab=tabs.querySelector('[data-p="menu"]'); tabs.insertBefore(tb,menuTab||null);
+    var panel=document.createElement('div'); panel.id='thPanel'; panel.className='setting-account-card st-panel-hide';
+    panel.style.gridColumn='1 / -1';
+    panel.innerHTML='<div class="setting-account-title">Bộ màu giao diện</div>'+
+      '<div class="setting-card-subtitle">Chọn bộ màu tùy thích. Áp dụng ngay và được lưu trên thiết bị này.</div>'+
+      '<div class="th-grid">'+Object.keys(THEMES).map(function(k){ var t=THEMES[k];
+        return '<button type="button" class="th-item" data-k="'+k+'" style="--pt1:'+t.t1+';--pt2:'+t.t2+';--pt3:'+t.t3+';--ps1:'+t.s1+';--ps2:'+t.s2+';--pa:'+t.acc+';--pl:'+t.b100+'">'+
+          '<div class="th-prev"><div class="th-side"></div><div class="th-main"><div class="th-bar"></div><div class="th-dots"><i></i><i></i><i></i></div></div></div>'+
+          '<div class="th-name"><span>'+t.name+'</span><em>Đang dùng</em></div></button>'; }).join('')+'</div>';
+    page.appendChild(panel);
+    panel.querySelectorAll('.th-item').forEach(function(b){ b.addEventListener('click',function(){ window.bcnSetTheme(b.getAttribute('data-k')); }); });
+    // chuyển tab: tab Giao diện tự quản lý việc ẩn/hiện các phần khác
+    var others=[].slice.call(page.children).filter(function(c){ return c!==panel && c!==tabs && c.tagName!=='H3' && c.id!=='bcnVerSetting'; });
+    tb.addEventListener('click',function(){
+      tabs.querySelectorAll('.st-tab').forEach(function(x){ x.classList.toggle('on',x===tb); });
+      [].slice.call(page.children).forEach(function(c){ if(c!==panel && c!==tabs && c.tagName!=='H3' && c.id!=='bcnVerSetting') c.classList.add('st-panel-hide'); });
+      panel.classList.remove('st-panel-hide'); paint();
+    });
+    tabs.querySelectorAll('.st-tab').forEach(function(x){ if(x!==tb) x.addEventListener('click',function(){ panel.classList.add('st-panel-hide'); tb.classList.remove('on'); }); });
+    paint();
+    return true;
+  }
+  function start(){ var n=0, t=setInterval(function(){ if(build()||++n>40) clearInterval(t); },250); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
 </script>
 </body>
