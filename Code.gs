@@ -13,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V459';
+const APP_VERSION = 'V460';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -974,7 +974,7 @@ function getUnreportedEmployees(token, fromDate, toDate) {
     const ghiChu = String(row[um[normalize('Ghi chú')]] || '').trim();
 
     if (!rowUnit || !username || roleRow !== 'NHANVIEN' ||
-        normalize(ghiChu) === 'x' || ['khoa','inactive'].includes(status)) continue;
+        isExcludedNote_(ghiChu) || ['khoa','inactive'].includes(status)) continue;
 
     if (role === 'ADMIN1' && normalize(rowUnit) !== unitNorm) continue;
 
@@ -2626,11 +2626,13 @@ function getMonthlyEvaluation(token, filters) {
       if (!unit || !point || roleRow !== 'NHANVIEN' || ['khoa', 'inactive'].includes(status)) continue;
       unitNames[normalize(unit)] = unit;
       if (!inScope(normalize(unit))) continue;
+      if (ix('Ghi chú') !== undefined && isExcludedNote_(r[ix('Ghi chú')])) continue; // V460
       ensurePoint(unit, point);
     }
   }
 
   const serviceMap = buildDashboardServiceMap_();
+  const excludedPeople = getExcludedPeople_();
   const groups = {};
   const units = {};
   const ensureGroup = function (g) {
@@ -2667,6 +2669,9 @@ function getMonthlyEvaluation(token, filters) {
       const unitNorm = normalize(unit);
       if (!inScope(unitNorm)) continue;
       if (unit) unitNames[unitNorm] = unit;
+      // V460: bỏ số liệu của nhân viên có Ghi chú "x"
+      if (isExcludedRow_(excludedPeople, row[ix('Tên đăng nhập')], unit,
+          ix('Họ tên') === undefined ? '' : row[ix('Họ tên')])) continue;
 
       const point = String(row[ix('Bộ phận')] || '').trim();
       const tenDV = String(row[ix('Tên dịch vụ')] || '').trim();
@@ -3050,7 +3055,9 @@ function getRaQuanReport(token, filters) {
       const lk = loginKey_(login);
       if (!lk || people[lk]) continue;
       const name = String(r[ix('Họ tên')] || '').trim();
+      const excluded = ix('Ghi chú') !== undefined && isExcludedNote_(r[ix('Ghi chú')]);
       people[lk] = {
+        excluded: excluded,
         login: login, hoTen: name, boPhan: String(r[ix('Bộ phận')] || '').trim(), donVi: unit,
         diaBan: ix('Địa bàn') === undefined ? '' : String(r[ix('Địa bàn')] || '').trim(),
         nhanVien: normalize(r[ix('Cấp quyền')]).toUpperCase() === 'NHANVIEN',
@@ -3078,6 +3085,7 @@ function getRaQuanReport(token, filters) {
     let lk = loginKey_(login);
     if (!people[lk] && name) lk = byName[normalize(rowUnit) + '|' + normalize(name)] || lk;
     const p = people[lk];
+    if (p && p.excluded) return;                       // V460: Ghi chú "x" => không đánh giá
     const unit = p ? (p.donVi || rowUnit) : rowUnit;
     if (!inScope(unit) && !inScope(rowUnit)) return;
     const key = p ? 'u:' + lk : 'x:' + normalize(rowUnit) + '|' + (lk || normalize(name));
@@ -3100,7 +3108,7 @@ function getRaQuanReport(token, filters) {
   // Nhân viên đang hoạt động chưa có số liệu vẫn hiện (trừ khi chọn "Chỉ nhân viên có phát sinh")
   Object.keys(people).forEach(function (lk) {
     const p = people[lk];
-    if (!p.nhanVien || !p.active || !inScope(p.donVi)) return;
+    if (!p.nhanVien || !p.active || p.excluded || !inScope(p.donVi)) return;
     ensureEmp('u:' + lk, { hoTen: p.hoTen || p.login, boPhan: p.boPhan, donVi: p.donVi, diaBan: p.diaBan || p.donVi, seq: p.seq });
   });
 
@@ -3339,4 +3347,41 @@ function saveMenuConfig(token, list) {
     SpreadsheetApp.newDataValidation().requireValueInList(['Có', 'Không'], true).build());
   SpreadsheetApp.flush();
   return getMenuConfig(token);
+}
+
+
+/* ================= V460 - NHÂN VIÊN GHI CHÚ "x" =================
+ * Ghi chú trong NGUOI_DUNG có "x" (VD: "x", "X", "x - nghỉ thai sản") => không đánh giá, không đưa vào
+ * các danh sách theo dõi: BC Ra quân, Đánh giá tháng, Chưa báo cáo. Số liệu cũ trong BAO_CAO vẫn giữ nguyên.
+ */
+function isExcludedNote_(v) {
+  const n = normalize(v);
+  if (!n) return false;
+  return n === 'x' || /(^|[\s,;:\-\(\)\/])x($|[\s,;:\-\.\(\)\/])/.test(n);
+}
+
+/** Tập Tên đăng nhập (loginKey_) và "đơn vị|họ tên" của nhân viên có Ghi chú "x". */
+function getExcludedPeople_() {
+  const out = { logins: {}, names: {} };
+  const v = getSheetOrThrow(CONFIG.USER_SHEET).getDataRange().getValues();
+  if (v.length < 2) return out;
+  const m = headerMap(v[0]);
+  const ix = function (n) { return m[normalize(n)]; };
+  if (ix('Ghi chú') === undefined) return out;
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i];
+    if (!isExcludedNote_(r[ix('Ghi chú')])) continue;
+    const lk = loginKey_(r[ix('Tên đăng nhập')]);
+    if (lk) out.logins[lk] = true;
+    const nm = normalize(r[ix('Họ tên')]);
+    if (nm) out.names[normalize(r[ix('Tên đơn vị')]) + '|' + nm] = true;
+  }
+  return out;
+}
+
+function isExcludedRow_(ex, login, unit, name) {
+  const lk = loginKey_(login);
+  if (lk && ex.logins[lk]) return true;
+  if (!lk && name && ex.names[normalize(unit) + '|' + normalize(name)]) return true;
+  return false;
 }
