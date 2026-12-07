@@ -13,7 +13,7 @@ const CONFIG = {
 };
 
 /** Phiên bản máy chủ – tăng mỗi lần cập nhật Code.gs (hiển thị trên app để so với giao diện). */
-const APP_VERSION = 'V460';
+const APP_VERSION = 'V461';
 function getAppVersion() { return APP_VERSION; }
 
 const GITHUB_APP_URL = 'https://nhatgiang2004.github.io/bcn/index.html';
@@ -2633,6 +2633,8 @@ function getMonthlyEvaluation(token, filters) {
 
   const serviceMap = buildDashboardServiceMap_();
   const excludedPeople = getExcludedPeople_();
+  const svcAgg = {};
+  const weekCur = [0, 0, 0, 0, 0], weekPrev = [0, 0, 0, 0, 0];
   const groups = {};
   const units = {};
   const ensureGroup = function (g) {
@@ -2677,12 +2679,22 @@ function getMonthlyEvaluation(token, filters) {
       const tenDV = String(row[ix('Tên dịch vụ')] || '').trim();
       const maDV = idxMaDV === undefined ? '' : String(row[idxMaDV] || '').trim();
       const svc = serviceMap[normalize(tenDV)] || serviceMap[normalize(maDV)];
-      const group = (idxNhom !== undefined && String(row[idxNhom] || '').trim()) ||
-        (svc && svc.nhomDV) || '(Chưa phân loại)';
+      // V461: nhóm lấy theo DICH_VU trước (đồng bộ với BC Ra quân)
+      const group = (svc && svc.nhomDV) || (idxNhom !== undefined && String(row[idxNhom] || '').trim()) || '(Chưa phân loại)';
       const qty = numberOrZero_(row[ix('Số lượng')]);
       const revenue = numberOrZero_(row[ix('Doanh số')]);
+      // V461: theo dịch vụ và theo tuần trong tháng (ngày 1-7, 8-14, 15-21, 22-28, 29-cuối)
+      const svcName = (svc && svc.tenDV) || tenDV || '(Không xác định)';
+      if (!svcAgg[svcName]) svcAgg[svcName] = { name: svcName, group: group, qty: 0, revenue: 0, prevRevenue: 0, points: {} };
+      const wk = Math.min(4, Math.floor((Number(String(dateKey).slice(8, 10)) - 1) / 7));
+      if (mk === prevMonth) { svcAgg[svcName].prevRevenue += revenue; weekPrev[wk] += revenue; }
+      else {
+        svcAgg[svcName].qty += qty; svcAgg[svcName].revenue += revenue;
+        svcAgg[svcName].points[pointKey(unit, point)] = true; weekCur[wk] += revenue;
+      }
 
       const p = ensurePoint(unit, point);
+      if (mk !== prevMonth) { p.svcRev = p.svcRev || {}; p.svcRev[svcName] = (p.svcRev[svcName] || 0) + revenue; }
       const g = ensureGroup(group);
       const u = ensureUnit(unit || '(Không xác định)');
 
@@ -2719,7 +2731,8 @@ function getMonthlyEvaluation(token, filters) {
       growth: growth(p.revenue, p.prevRevenue), share: share(p.revenue),
       reportDays: Object.keys(p.days).length,
       employeeCount: Object.keys(p.employees).filter(Boolean).length,
-      serviceCount: Object.keys(p.services).length
+      serviceCount: Object.keys(p.services).length,
+      topService: (function () { const m = p.svcRev || {}; let b = ''; Object.keys(m).forEach(function (k) { if (!b || m[k] > m[b]) b = k; }); return b; })()
     };
   }).sort(function (a, b) {
     return b.revenue - a.revenue || b.qty - a.qty || a.name.localeCompare(b.name, 'vi');
@@ -2804,6 +2817,86 @@ function getMonthlyEvaluation(token, filters) {
   const lowCover = pointList.filter(function (p) { return elapsedDays && p.coverage < 50; }).length;
   if (lowCover) comments.push(lowCover + ' điểm bán có số ngày báo cáo dưới 50% số ngày đã qua của tháng.');
 
+  // ===== V461: theo dịch vụ, theo tuần và định hướng tuần tới =====
+  const svcList = Object.keys(svcAgg).map(function (k) {
+    const x = svcAgg[k];
+    return { name: x.name, group: x.group, qty: x.qty, revenue: x.revenue, prevRevenue: x.prevRevenue,
+      growth: growth(x.revenue, x.prevRevenue), share: share(x.revenue), pointCount: Object.keys(x.points).length };
+  }).filter(function (x) { return x.revenue || x.prevRevenue; })
+    .sort(function (a, b) { return b.revenue - a.revenue || b.prevRevenue - a.prevRevenue; });
+
+  const weekLabels = ['Tuần 1 (1–7)', 'Tuần 2 (8–14)', 'Tuần 3 (15–21)', 'Tuần 4 (22–28)', 'Tuần 5 (29–' + daysInMonth + ')'];
+  const nWeeks = daysInMonth > 28 ? 5 : 4;
+  const weekInfo = [];
+  for (let w = 0; w < nWeeks; w++) {
+    const startDay = w * 7 + 1;
+    weekInfo.push({ label: weekLabels[w], revenue: weekCur[w], prevRevenue: weekPrev[w], done: elapsedDays >= Math.min(daysInMonth, startDay + 6), started: elapsedDays >= startDay });
+  }
+
+  const plan = [];
+  const remain = Math.max(0, daysInMonth - elapsedDays);
+  const target = prevRevenueTotal > 0 ? prevRevenueTotal * 1.05 : (elapsedDays ? totalRevenue / elapsedDays * daysInMonth : 0);
+  const pace = elapsedDays ? totalRevenue / elapsedDays * 7 : 0;           // tốc độ hiện tại / tuần
+  if (remain > 0 && target > 0) {
+    const need = Math.max(0, target - totalRevenue);
+    const perWeek = need / remain * 7;
+    plan.push({ level: 'goal', title: 'Mục tiêu tuần tới',
+      text: need <= 0
+        ? 'Đã vượt mục tiêu tháng (' + fmt(target) + ' đ = tháng trước +5%). Giữ tốc độ ≈ ' + fmt(pace) + ' đ/tuần để nới rộng khoảng cách.'
+        : 'Để vượt tháng trước 5% (mục tiêu ' + fmt(target) + ' đ) còn thiếu ' + fmt(need) + ' đ trong ' + remain + ' ngày: cần ≈ ' + fmt(perWeek) +
+          ' đ/tuần' + (pace ? ' (' + (perWeek > pace ? 'gấp ' + pct(perWeek / pace) + ' lần' : 'thấp hơn') + ' tốc độ hiện tại ' + fmt(pace) + ' đ/tuần)' : '') + '.' });
+  } else if (elapsedDays && totalRevenue > 0) {
+    plan.push({ level: 'goal', title: 'Mục tiêu tuần đầu tháng sau',
+      text: 'Tốc độ bình quân tháng này ≈ ' + fmt(totalRevenue / daysInMonth * 7) + ' đ/tuần. Đặt mục tiêu tuần đầu tháng sau ≥ ' + fmt(totalRevenue / daysInMonth * 7 * 1.05) + ' đ (+5%).' });
+  }
+  const doneWeeks = weekInfo.filter(function (w) { return w.done; });
+  if (doneWeeks.length >= 2) {
+    const a1 = doneWeeks[doneWeeks.length - 1], a0 = doneWeeks[doneWeeks.length - 2];
+    const gw = growth(a1.revenue, a0.revenue);
+    if (gw !== null) plan.push({ level: gw < 0 ? 'warn' : 'keep', title: 'Nhịp bán gần nhất',
+      text: a1.label + ' đạt ' + fmt(a1.revenue) + ' đ, ' + (gw >= 0 ? 'tăng ' : 'giảm ') + pct(Math.abs(gw)) + '% so với ' + a0.label.toLowerCase() + '.' +
+        (gw < 0 ? ' Cần tổ chức ra quân bù ngay đầu tuần.' : ' Duy trì cách làm hiện tại.') });
+  }
+  const weakPts = pointList.filter(function (p) { return p.revenue > 0 && (p.ratingCode === 'D' || (p.growth !== null && p.prevRevenue > 0 && p.growth <= -30)); })
+    .sort(function (a, b) { return a.revenue - b.revenue; }).slice(0, 5);
+  if (weakPts.length) {
+    const weeklyAvg = selling.length && elapsedDays ? totalRevenue / selling.length / elapsedDays * 7 : 0;
+    plan.push({ level: 'focus', title: 'Điểm bán cần hỗ trợ',
+      text: weakPts.map(function (p) { return p.name + (role === 'ADMIN' && !reqUnit ? ' (' + p.donVi + ')' : ''); }).join(', ') +
+        '. Kèm cặp trực tiếp, giao chỉ tiêu tuần ≥ ' + fmt(weeklyAvg * 0.7) + ' đ/điểm (70% bình quân điểm bán).' });
+  }
+  const zeroPts = pointList.filter(function (p) { return p.revenue <= 0; });
+  if (zeroPts.length) plan.push({ level: 'warn', title: 'Điểm bán chưa phát sinh',
+    text: zeroPts.length + ' điểm: ' + zeroPts.slice(0, 6).map(function (p) { return p.name; }).join(', ') + (zeroPts.length > 6 ? '…' : '') +
+      '. Liên hệ ngay đầu tuần, xác định khó khăn và hỗ trợ bán dịch vụ chủ lực.' });
+  // Nhóm dịch vụ: nhóm tăng tốt nhất / nhóm giảm mạnh nhất / nhóm có ít điểm bán
+  const grpUp = groupList.filter(function (g) { return g.prevRevenue > 0 && g.growth !== null && g.growth > 0; }).sort(function (a, b) { return b.growth - a.growth; })[0];
+  if (grpUp) plan.push({ level: 'keep', title: 'Nhóm giữ đà: ' + grpUp.name,
+    text: 'Tăng ' + pct(grpUp.growth) + '%, chiếm ' + pct(grpUp.share) + '% doanh số' + (grpUp.topService ? ' (chủ lực: ' + grpUp.topService + ')' : '') +
+      '. Giữ nguyên lực lượng, đặt chỉ tiêu tuần ≥ ' + fmt(elapsedDays ? grpUp.revenue / elapsedDays * 7 : 0) + ' đ.' });
+  const grpDown = groupList.filter(function (g) { return g.prevRevenue > 0 && g.growth !== null && g.growth <= -10; }).sort(function (a, b) { return a.growth - b.growth; })[0];
+  if (grpDown) plan.push({ level: 'warn', title: 'Nhóm cần khắc phục: ' + grpDown.name,
+    text: 'Giảm ' + pct(Math.abs(grpDown.growth)) + '% so với tháng trước (' + fmt(grpDown.prevRevenue) + ' → ' + fmt(grpDown.revenue) + ' đ). ' +
+      'Tổ chức 1 buổi ra quân riêng cho nhóm này trong tuần, ưu tiên các điểm bán đã từng bán tốt.' });
+  const grpThin = groupList.filter(function (g) { return g.revenue > 0 && selling.length >= 4 && g.pointCount <= Math.max(1, Math.floor(selling.length / 4)); })
+    .sort(function (a, b) { return b.revenue - a.revenue; })[0];
+  if (grpThin) plan.push({ level: 'focus', title: 'Mở rộng nhóm: ' + grpThin.name,
+    text: 'Mới có ' + grpThin.pointCount + '/' + selling.length + ' điểm bán phát sinh. Hướng dẫn thêm điểm bán triển khai nhóm dịch vụ này.' });
+  const upSvc = svcList.filter(function (x) { return x.prevRevenue > 0 && x.growth !== null && x.growth > 0; }).sort(function (a, b) { return b.growth - a.growth; }).slice(0, 2);
+  upSvc.forEach(function (x) {
+    const notSelling = Math.max(0, selling.length - x.pointCount);
+    plan.push({ level: 'keep', title: 'Đẩy mạnh: ' + x.name,
+      text: 'Tăng ' + pct(x.growth) + '% so với tháng trước. ' + (notSelling ? 'Nhân rộng tới ' + notSelling + ' điểm bán chưa bán dịch vụ này.' : 'Tiếp tục duy trì ở tất cả điểm bán.') });
+  });
+  const downSvc = svcList.filter(function (x) { return x.prevRevenue > 0 && x.growth !== null && x.growth <= -10; }).sort(function (a, b) { return a.growth - b.growth; }).slice(0, 2);
+  downSvc.forEach(function (x) {
+    plan.push({ level: 'warn', title: 'Khắc phục: ' + x.name,
+      text: 'Giảm ' + pct(Math.abs(x.growth)) + '% (' + fmt(x.prevRevenue) + ' → ' + fmt(x.revenue) + ' đ). Rà soát nguyên nhân, tổ chức ra quân theo nhóm dịch vụ này.' });
+  });
+  const lowCoverPts = pointList.filter(function (p) { return elapsedDays && p.coverage < 50; }).length;
+  if (lowCoverPts) plan.push({ level: 'warn', title: 'Kỷ luật báo cáo',
+    text: lowCoverPts + ' điểm bán báo cáo dưới 50% số ngày. Nhắc báo cáo hằng ngày trước 17h để số liệu đánh giá chính xác.' });
+
   return {
     month: month, prevMonth: prevMonth, elapsedDays: elapsedDays, daysInMonth: daysInMonth,
     scopeUnit: reqUnit ? (unitNames[reqUnit] || '') : '',
@@ -2817,6 +2910,9 @@ function getMonthlyEvaluation(token, filters) {
     byUnit: role === 'ADMIN' && !reqUnit ? unitList : [],
     byPoint: pointList,
     byGroup: groupList,
+    byService: svcList,
+    weeks: weekInfo,
+    huongTuanToi: plan,
     units: Object.keys(unitNames).map(function (k) { return unitNames[k]; })
       .sort(function (a, b) { return a.localeCompare(b, 'vi'); })
   };
