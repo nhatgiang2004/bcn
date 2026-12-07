@@ -2331,12 +2331,21 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
 
   /* Dự phòng khi trang được mở trong khung nhìn rộng (chưa có thẻ viewport) */
   function fixWideViewport(){
+    /* V463: sửa lỗi xoay ngang bị phóng to và không trở lại khi quay dọc.
+       iPhone luôn báo screen.width theo chiều DỌC => khi xoay ngang innerWidth > screen.width*1.3
+       làm trang bị zoom ~2 lần và không bao giờ gỡ. Giờ: luôn gỡ zoom cũ; trang đã có thẻ viewport
+       device-width thì không zoom; nếu cần zoom dự phòng thì so với bề rộng theo đúng chiều đang cầm. */
     var de = document.documentElement;
-    if (!isMobileUA()) { de.style.removeProperty('zoom'); return; }
-    var sw = (window.screen && window.screen.width) || 0;
+    de.style.removeProperty('zoom');
+    if (!isMobileUA()) return;
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (meta && /width\s*=\s*device-width/i.test(meta.getAttribute('content') || '')) return;
+    var sw = (window.screen && window.screen.width) || 0, sh = (window.screen && window.screen.height) || 0;
+    var landscape = (window.innerWidth || 0) > (window.innerHeight || 0);
+    var expected = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
     var iw = window.innerWidth || 0;
-    if (sw > 0 && iw > sw * 1.3) {
-      de.style.zoom = String(Math.round((iw / sw) * 100) / 100);
+    if (expected > 0 && iw > expected * 1.3) {
+      de.style.zoom = String(Math.round((iw / expected) * 100) / 100);
     }
   }
 
@@ -2486,7 +2495,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
     var rt = null;
     window.addEventListener('resize', function(){
       clearTimeout(rt);
-      rt = setTimeout(function(){ applyMode(); }, 80);
+      rt = setTimeout(function(){ fixWideViewport(); applyMode(); }, 80);
     }, {passive:true});
     window.addEventListener('orientationchange', function(){
       setTimeout(function(){ fixWideViewport(); applyMode(); }, 150);
@@ -9505,7 +9514,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V462";
+window.BCN_APP_VERSION = "V463";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
 window.BCN_SERVER_MIN = "V461";
 (function(){
