@@ -2210,29 +2210,37 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
         <div id="danhGiaMsg" class="msg"></div>
         <div id="danhGiaSummary" class="dg-summary"></div>
         <div id="dgPlanBox" class="dg-plan hidden">
-          <div class="dg-plan-title">🧭 Định hướng tuần tới</div>
+          <div class="dg-sec-head"><span class="dg-sec-ico">🧭</span><div><h3>Định hướng tuần tới</h3><p>Tự lập từ số liệu tháng – ưu tiên theo thứ tự</p></div></div>
           <div id="dgPlan" class="dg-plan-grid"></div>
         </div>
         <div id="dgCharts" class="dg-charts hidden">
-          <div class="dg-chart-card dg-chart-wide">
-            <div class="dg-chart-head"><h3>Doanh số theo điểm bán</h3>
-              <div class="dg-legend"><span class="lg-bar"></span>Tháng này <span class="lg-tick"></span>Tháng trước</div></div>
-            <div id="dgChartPoint" class="dg-chart-body dg-scroll"></div>
-          </div>
-          <div class="dg-chart-card">
-            <div class="dg-chart-head"><h3>Doanh số theo nhóm dịch vụ</h3>
-              <div class="dg-legend"><span class="lg-tick"></span>Tháng trước</div></div>
-            <div id="dgChartGroup" class="dg-chart-body"></div>
-          </div>
-          <div class="dg-chart-card">
-            <div class="dg-chart-head"><h3>Doanh số theo tuần</h3>
-              <div class="dg-legend"><span class="lg-col"></span>Tháng này <span class="lg-col prev"></span>Tháng trước</div></div>
-            <div id="dgChartWeek" class="dg-chart-body"></div>
-          </div>
-          <div class="dg-chart-card dg-chart-wide">
-            <div class="dg-chart-head"><h3>Doanh số theo dịch vụ</h3><div id="dgSvcLegend" class="dg-legend"></div></div>
-            <div id="dgChartSvc" class="dg-chart-body dg-scroll"></div>
-          </div>
+          <section class="dgc dgc-wide">
+            <header class="dgc-head">
+              <div><h3>Xếp hạng điểm bán</h3><p id="dgPointSub">Doanh số tháng này so với tháng trước</p></div>
+              <div class="dgc-legend"><span class="lg-now"></span>Tháng này<span class="lg-prev"></span>Tháng trước</div>
+            </header>
+            <div id="dgChartPoint" class="lb"></div>
+            <button type="button" id="dgPointMore" class="dgc-more hidden"></button>
+          </section>
+          <section class="dgc">
+            <header class="dgc-head"><div><h3>Cơ cấu nhóm dịch vụ</h3><p>Tỷ trọng doanh số và tăng trưởng</p></div></header>
+            <div id="dgChartGroup" class="donut-wrap"></div>
+          </section>
+          <section class="dgc">
+            <header class="dgc-head">
+              <div><h3>Doanh số theo tuần</h3><p id="dgWeekSub">Tháng này so với cùng tuần tháng trước</p></div>
+              <div class="dgc-legend"><span class="lg-now"></span>Tháng này<span class="lg-prev"></span>Tháng trước</div>
+            </header>
+            <div id="dgChartWeek" class="wk"></div>
+          </section>
+          <section class="dgc dgc-wide">
+            <header class="dgc-head">
+              <div><h3>Xếp hạng dịch vụ</h3><p>Màu theo nhóm dịch vụ</p></div>
+              <div id="dgSvcLegend" class="dgc-legend"></div>
+            </header>
+            <div id="dgChartSvc" class="lb"></div>
+            <button type="button" id="dgSvcMore" class="dgc-more hidden"></button>
+          </section>
         </div>
         <div id="danhGiaCommentBox" class="dg-comment hidden">
           <div class="dg-comment-title">📝 Nhận xét tổng kết</div>
@@ -9497,13 +9505,17 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V461";
+window.BCN_APP_VERSION = "V462";
+/* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
+window.BCN_SERVER_MIN = "V461";
 (function(){
   var V=window.BCN_APP_VERSION, serverV='';
   function txt(){
     var s='Phiên bản <b>'+V+'</b>';
     if(serverV==='?') s+=' · Máy chủ: <span class="bad">chưa cập nhật Code.gs</span>';
-    else if(serverV) s+=' · Máy chủ: <b'+(serverV!==V?' class="bad"':'')+'>'+serverV+'</b>';
+    else if(serverV){ var nv=function(v){ var m=/(\d+)/.exec(String(v||'')); return m?Number(m[1]):0; };
+      var bad=nv(serverV)<nv(window.BCN_SERVER_MIN||V);
+      s+=' · Máy chủ: <b'+(bad?' class="bad"':'')+'>'+serverV+'</b>'+(bad?' <span class="bad">(cần ≥ '+(window.BCN_SERVER_MIN||V)+')</span>':''); }
     return s;
   }
   function paint(){
@@ -10222,176 +10234,253 @@ body.bcn-on-login #bcnInstall{bottom:calc(env(safe-area-inset-bottom) + 14px)}
 })();
 </script>
 
-<style id="v461-danhgia-charts-css">
-#tabDanhGia{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;
-  --ink-1:#191919;--ink-2:#666666;--grid:#e5e7eb;--prev:#9ca3af}
-#tabDanhGia .dg-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
-#tabDanhGia .dg-chart-card{background:#fff;border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:14px 16px;min-width:0;box-shadow:var(--shadow-sm,0 1px 2px rgba(0,0,0,.04))}
-#tabDanhGia .dg-chart-wide{grid-column:1 / -1}
-#tabDanhGia .dg-chart-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;margin-bottom:8px}
-#tabDanhGia .dg-chart-head h3{margin:0;font-size:15px;color:var(--ink-1)}
-#tabDanhGia .dg-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--ink-2)}
-#tabDanhGia .dg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-#tabDanhGia .lg-bar{display:inline-block;width:16px;height:8px;border-radius:0 4px 4px 0;background:var(--s1);margin-right:5px}
-#tabDanhGia .lg-tick{display:inline-block;width:2px;height:12px;background:var(--ink-1);margin:0 5px 0 4px;vertical-align:-2px}
-#tabDanhGia .lg-col{display:inline-block;width:9px;height:12px;border-radius:3px 3px 0 0;background:var(--s1);margin-right:5px;vertical-align:-1px}
-#tabDanhGia .lg-col.prev{background:var(--prev)}
-#tabDanhGia .dg-scroll{max-height:460px;overflow:auto;-webkit-overflow-scrolling:touch}
-#tabDanhGia .dg-chart-body svg{display:block;width:100%;height:auto;overflow:visible}
-#tabDanhGia .dg-chart-body text{font-family:"Be Vietnam Pro",Arial,sans-serif}
-#tabDanhGia .dg-chart-body .hit{fill:transparent;cursor:default}
-#tabDanhGia .dg-chart-body .row:hover .bar{filter:brightness(.92)}
-#tabDanhGia .dg-chart-body .row:hover .rowbg{fill:#f1f5f9}
-#dgTip{position:fixed;z-index:7000;pointer-events:none;display:none;max-width:280px;padding:8px 10px;border-radius:10px;
-  background:#0f172a;color:#fff;font:500 12.5px/1.45 "Be Vietnam Pro",Arial,sans-serif;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
-#dgTip b{display:block;font-size:13px;margin-bottom:2px}
-#tabDanhGia .dg-plan{margin:14px 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f0f7ff,#ffffff);border:1px solid #cfe3f7}
-#tabDanhGia .dg-plan-title{font-weight:800;font-size:15.5px;color:#0b4a87;margin-bottom:10px}
-#tabDanhGia .dg-plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-#tabDanhGia .dg-plan-item{background:#fff;border:1px solid #e2e8f0;border-left:4px solid var(--pc,#257de0);border-radius:12px;padding:10px 12px}
-#tabDanhGia .dg-plan-item b{display:flex;align-items:center;gap:6px;font-size:13.5px;color:#0f172a;margin-bottom:4px}
-#tabDanhGia .dg-plan-item p{margin:0;font-size:13px;line-height:1.5;color:#334155}
-#tabDanhGia .dg-plan-item.goal{--pc:#257de0}
-#tabDanhGia .dg-plan-item.focus{--pc:#f47230}
-#tabDanhGia .dg-plan-item.warn{--pc:#ec4647}
-#tabDanhGia .dg-plan-item.keep{--pc:#008a17}
-body.ui-mobile #tabDanhGia .dg-charts{grid-template-columns:1fr}
+
+<style id="v462-danhgia-charts-css">
+/* ===== V462: Đánh giá tháng – thiết kế lại biểu đồ ===== */
+#tabDanhGia{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;
+  --ink:#0f172a;--ink2:#64748b;--line2:#e9eef5;--track:#eef2f7;--ghost:#cbd5e1;--up:#15803d;--upbg:#dcfce7;--dn:#b91c1c;--dnbg:#fee2e2}
+#tabDanhGia .dg-sec-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#tabDanhGia .dg-sec-head h3{margin:0;font-size:16px;color:var(--ink)}
+#tabDanhGia .dg-sec-head p{margin:2px 0 0;font-size:12.5px;color:var(--ink2)}
+#tabDanhGia .dg-sec-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;
+  background:linear-gradient(135deg,#29a8f0,#1683dc);box-shadow:0 8px 18px -10px rgba(22,131,220,.8)}
+#tabDanhGia .dg-plan{margin:16px 0;padding:16px;border-radius:20px;background:#fff;border:1px solid var(--line2);box-shadow:0 10px 30px -24px rgba(15,23,42,.5)}
+#tabDanhGia .dg-plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+#tabDanhGia .pl{position:relative;display:flex;gap:12px;padding:14px;border-radius:16px;background:var(--pbg);border:1px solid var(--pbd)}
+#tabDanhGia .pl .pl-ico{flex:0 0 38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;background:#fff;box-shadow:0 4px 10px -6px rgba(0,0,0,.35)}
+#tabDanhGia .pl .pl-no{position:absolute;top:10px;right:12px;font-size:11px;font-weight:800;color:var(--pc);opacity:.7}
+#tabDanhGia .pl b{display:block;font-size:14px;color:var(--ink);margin:1px 18px 4px 0;line-height:1.3}
+#tabDanhGia .pl p{margin:0;font-size:13px;line-height:1.55;color:#334155}
+#tabDanhGia .pl.goal{--pc:#1d4ed8;--pbg:#eff6ff;--pbd:#dbeafe}
+#tabDanhGia .pl.focus{--pc:#c2410c;--pbg:#fff7ed;--pbd:#fed7aa}
+#tabDanhGia .pl.warn{--pc:#b91c1c;--pbg:#fef2f2;--pbd:#fecaca}
+#tabDanhGia .pl.keep{--pc:#15803d;--pbg:#f0fdf4;--pbd:#bbf7d0}
+
+#tabDanhGia .dg-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+#tabDanhGia .dgc{background:#fff;border:1px solid var(--line2);border-radius:20px;padding:18px 18px 14px;min-width:0;box-shadow:0 10px 30px -24px rgba(15,23,42,.5)}
+#tabDanhGia .dgc-wide{grid-column:1 / -1}
+#tabDanhGia .dgc-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;margin-bottom:14px}
+#tabDanhGia .dgc-head h3{margin:0;font-size:16px;font-weight:800;color:var(--ink)}
+#tabDanhGia .dgc-head p{margin:3px 0 0;font-size:12.5px;color:var(--ink2)}
+#tabDanhGia .dgc-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--ink2);padding-top:3px}
+#tabDanhGia .dgc-legend .lg-now,#tabDanhGia .dgc-legend .lg-prev,#tabDanhGia .dgc-legend .lg-dot{display:inline-block;width:18px;height:8px;border-radius:999px;margin-right:6px;vertical-align:1px}
+#tabDanhGia .dgc-legend .lg-now{background:linear-gradient(90deg,#29a8f0,#1683dc)}
+#tabDanhGia .dgc-legend .lg-prev{background:var(--ghost)}
+#tabDanhGia .dgc-legend .lg-dot{width:10px;height:10px}
+#tabDanhGia .dgc-more{display:block;margin:10px auto 0;border:1px solid var(--line2)!important;background:#f8fafc!important;color:#0b5cad!important;
+  font-weight:700!important;font-size:12.5px!important;min-height:34px!important;padding:0 16px!important;border-radius:999px!important;cursor:pointer;box-shadow:none!important}
+#tabDanhGia .dgc-more.hidden{display:none}
+
+/* Bảng xếp hạng */
+#tabDanhGia .lb-row{display:grid;grid-template-columns:30px minmax(150px,260px) minmax(120px,1fr) 118px 78px;align-items:center;gap:12px;
+  padding:9px 8px;border-radius:12px;transition:background .15s}
+#tabDanhGia .lb-row + .lb-row{border-top:1px solid var(--line2)}
+#tabDanhGia .lb-row:hover{background:#f8fbff}
+#tabDanhGia .lb-rank{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#475569;background:#f1f5f9}
+#tabDanhGia .lb-row.r1 .lb-rank{background:linear-gradient(135deg,#fde68a,#f59e0b);color:#78350f}
+#tabDanhGia .lb-row.r2 .lb-rank{background:linear-gradient(135deg,#e5e7eb,#9ca3af);color:#1f2937}
+#tabDanhGia .lb-row.r3 .lb-rank{background:linear-gradient(135deg,#fed7aa,#d97706);color:#fff}
+#tabDanhGia .lb-name{min-width:0}
+#tabDanhGia .lb-name b{display:block;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tabDanhGia .lb-name small{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#tabDanhGia .lb-name small i{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+#tabDanhGia .lb-track{position:relative;height:12px;border-radius:999px;background:var(--track);overflow:hidden}
+#tabDanhGia .lb-prev{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ghost)}
+#tabDanhGia .lb-now{position:absolute;left:0;top:2px;bottom:2px;border-radius:999px;background:var(--bar,linear-gradient(90deg,#29a8f0,#1683dc));box-shadow:0 0 0 2px #fff}
+#tabDanhGia .lb-val{text-align:right;font-size:13.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+#tabDanhGia .lb-val small{display:block;font-size:11px;font-weight:500;color:var(--ink2)}
+#tabDanhGia .chip{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:64px;padding:4px 8px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap}
+#tabDanhGia .chip.up{color:var(--up);background:var(--upbg)}
+#tabDanhGia .chip.dn{color:var(--dn);background:var(--dnbg)}
+#tabDanhGia .chip.eq{color:#475569;background:#f1f5f9}
+#tabDanhGia .chip.new{color:#1d4ed8;background:#dbeafe}
+#tabDanhGia .lb-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700}
+
+/* Donut nhóm dịch vụ */
+#tabDanhGia .donut-wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
+#tabDanhGia .donut{position:relative;width:200px;height:200px}
+#tabDanhGia .donut svg{width:200px;height:200px;transform:rotate(-90deg)}
+#tabDanhGia .donut .seg{transition:stroke-width .15s;cursor:default}
+#tabDanhGia .donut .seg:hover{stroke-width:30}
+#tabDanhGia .donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#tabDanhGia .donut-center b{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.3px}
+#tabDanhGia .donut-center span{font-size:11.5px;color:var(--ink2)}
+#tabDanhGia .gl{display:flex;flex-direction:column;gap:8px}
+#tabDanhGia .gl-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:#f8fafc}
+#tabDanhGia .gl-row i{width:12px;height:12px;border-radius:4px}
+#tabDanhGia .gl-row b{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabDanhGia .gl-row b small{display:block;font-size:11.5px;font-weight:500;color:var(--ink2)}
+#tabDanhGia .gl-row .pct{font-size:15px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* Cột theo tuần */
+#tabDanhGia .wk{display:flex;align-items:flex-end;gap:10px;height:230px;padding:8px 2px 0}
+#tabDanhGia .wk-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-radius:14px;padding:6px 4px 8px;position:relative}
+#tabDanhGia .wk-col.cur{background:linear-gradient(180deg,rgba(41,168,240,.08),rgba(22,131,220,.14))}
+#tabDanhGia .wk-bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+#tabDanhGia .wk-bar{width:min(26px,40%);border-radius:8px 8px 4px 4px;position:relative;min-height:2px}
+#tabDanhGia .wk-bar.now{background:linear-gradient(180deg,#29a8f0,#1683dc)}
+#tabDanhGia .wk-bar.now.partial{background:repeating-linear-gradient(135deg,#29a8f0 0 6px,#5cc0f5 6px 12px)}
+#tabDanhGia .wk-bar.prev{background:var(--ghost)}
+#tabDanhGia .wk-v{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px;font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap}
+#tabDanhGia .wk-lb{margin-top:8px;font-size:12px;font-weight:700;color:var(--ink)}
+#tabDanhGia .wk-lb small{display:block;text-align:center;font-weight:500;font-size:10.5px;color:var(--ink2)}
+#tabDanhGia .wk-col.cur .wk-lb{color:#0b5cad}
+#tabDanhGia .wk-tag{position:absolute;top:6px;font-size:10px;font-weight:800;color:#0b5cad;background:#fff;border-radius:999px;padding:1px 7px;box-shadow:0 2px 6px -3px rgba(0,0,0,.3)}
+
+#dgTip{position:fixed;z-index:7000;pointer-events:none;display:none;max-width:280px;padding:10px 12px;border-radius:12px;
+  background:#0f172a;color:#fff;font:500 12.5px/1.5 "Be Vietnam Pro",Arial,sans-serif;box-shadow:0 14px 30px -12px rgba(0,0,0,.55)}
+#dgTip b{display:block;font-size:13px;margin-bottom:3px}
+
+body.ui-mobile #tabDanhGia .dg-charts{grid-template-columns:1fr;gap:12px}
+body.ui-mobile #tabDanhGia .dgc{padding:14px 12px 10px;border-radius:16px}
 body.ui-mobile #tabDanhGia .dg-plan-grid{grid-template-columns:1fr}
+body.ui-mobile #tabDanhGia .lb-row{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"rk nm vl" "rk tr ch";row-gap:6px;column-gap:10px;padding:10px 4px}
+body.ui-mobile #tabDanhGia .lb-rank{grid-area:rk;align-self:start}
+body.ui-mobile #tabDanhGia .lb-name{grid-area:nm}
+body.ui-mobile #tabDanhGia .lb-track{grid-area:tr}
+body.ui-mobile #tabDanhGia .lb-val{grid-area:vl}
+body.ui-mobile #tabDanhGia .lb-row .chip{grid-area:ch;min-width:0}
+body.ui-mobile #tabDanhGia .donut-wrap{grid-template-columns:1fr;justify-items:center}
+body.ui-mobile #tabDanhGia .gl{width:100%}
+body.ui-mobile #tabDanhGia .wk{gap:6px;height:210px}
 @media print{#dgTip{display:none!important}}
 </style>
-<script id="v461-danhgia-charts-js">
-/* ===== V461: Đánh giá tháng – biểu đồ điểm bán / dịch vụ / tuần + định hướng tuần tới ===== */
+<script id="v462-danhgia-charts-js">
+/* ===== V462: Đánh giá tháng – bảng xếp hạng, donut nhóm, cột tuần, định hướng ===== */
 (function(){
-  var SERIES=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'];
-  var groupColor={}, groupOrder=[];
+  var SERIES=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'], OTHER='#94a3b8';
+  var groupColor={}, groupOrder=[], last=null, showAll={point:false,svc:false};
   function el(id){ return document.getElementById(id); }
-  function esc(v){ return (typeof escapeHtml==='function')?escapeHtml(v):String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function money(n){ return new Intl.NumberFormat('vi-VN').format(Math.round(Number(n)||0)); }
   function short(n){ n=Number(n)||0; var a=Math.abs(n);
-    if(a>=1e9) return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tỷ';
+    if(a>=1e9) return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ';
     if(a>=1e6) return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr';
-    if(a>=1e3) return (n/1e3).toLocaleString('vi-VN',{maximumFractionDigits:0})+' k';
+    if(a>=1e3) return (n/1e3).toLocaleString('vi-VN',{maximumFractionDigits:0})+'k';
     return String(Math.round(n)); }
-  function pctTxt(g){ return g===null||g===undefined?'mới phát sinh':((g>0?'+':'')+(Math.round(g*10)/10).toLocaleString('vi-VN')+'%'); }
-  function niceMax(v){ if(v<=0) return 1; var p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; }
+  function chip(g,prev){
+    if(g===null||g===undefined) return '<span class="chip new">Mới</span>';
+    if(!prev&&!g) return '<span class="chip eq">–</span>';
+    var v=(Math.round(Math.abs(g)*10)/10).toLocaleString('vi-VN')+'%';
+    if(g>0.05) return '<span class="chip up">▲ '+v+'</span>';
+    if(g<-0.05) return '<span class="chip dn">▼ '+v+'</span>';
+    return '<span class="chip eq">● 0%</span>';
+  }
+  function gtxt(g){ return g===null||g===undefined?'mới phát sinh':((g>0?'+':'')+(Math.round(g*10)/10).toLocaleString('vi-VN')+'%'); }
+  function colorOf(g){ if(groupColor[g]) return groupColor[g]; var i=groupOrder.length; groupOrder.push(g); groupColor[g]=i<SERIES.length-1?SERIES[i]:OTHER; return groupColor[g]; }
+  function grad(c){ return 'linear-gradient(90deg,'+c+'cc,'+c+')'; }
 
-  // tooltip dùng chung
   var tip=null;
-  function tipShow(e,html){ if(!tip){ tip=document.createElement('div'); tip.id='dgTip'; document.body.appendChild(tip); }
-    tip.innerHTML=html; tip.style.display='block'; tipMove(e); }
-  function tipMove(e){ if(!tip) return; var x=(e.clientX||0)+14, y=(e.clientY||0)+14;
-    var w=tip.offsetWidth, h=tip.offsetHeight; if(x+w>innerWidth-8) x=innerWidth-w-8; if(y+h>innerHeight-8) y=(e.clientY||0)-h-12; tip.style.left=x+'px'; tip.style.top=y+'px'; }
+  function tipShow(e,h){ if(!tip){ tip=document.createElement('div'); tip.id='dgTip'; document.body.appendChild(tip); } tip.innerHTML=h; tip.style.display='block'; tipMove(e); }
+  function tipMove(e){ if(!tip) return; var x=(e.clientX||0)+14,y=(e.clientY||0)+14,w=tip.offsetWidth,h=tip.offsetHeight;
+    if(x+w>innerWidth-8) x=Math.max(8,(e.clientX||0)-w-14); if(y+h>innerHeight-8) y=(e.clientY||0)-h-12; tip.style.left=x+'px'; tip.style.top=y+'px'; }
   function tipHide(){ if(tip) tip.style.display='none'; }
-  function bindTips(root){
-    root.querySelectorAll('[data-tip]').forEach(function(g){
-      g.addEventListener('mouseenter',function(e){ tipShow(e,g.getAttribute('data-tip')); });
-      g.addEventListener('mousemove',tipMove);
-      g.addEventListener('mouseleave',tipHide);
-      g.addEventListener('click',function(e){ tipShow(e,g.getAttribute('data-tip')); setTimeout(tipHide,2500); });
-    });
-  }
+  function bindTips(root){ root.querySelectorAll('[data-tip]').forEach(function(n){
+    n.addEventListener('mouseenter',function(e){ tipShow(e,n.getAttribute('data-tip')); });
+    n.addEventListener('mousemove',tipMove); n.addEventListener('mouseleave',tipHide);
+    n.addEventListener('click',function(e){ tipShow(e,n.getAttribute('data-tip')); clearTimeout(window.__dgTT); window.__dgTT=setTimeout(tipHide,2600); });
+  }); }
 
-  /* Thanh ngang xếp hạng: thanh = tháng này, vạch đứng = tháng trước. Nhãn giá trị chỉ ở top 5. */
-  function hbar(boxId,items,opt){
-    var box=el(boxId); if(!box) return;
-    if(!items.length){ box.innerHTML='<div class="muted" style="padding:16px 0">Chưa có số liệu.</div>'; return; }
-    var W=Math.max(320,box.clientWidth||640), rowH=26, gap=6, top=20, labelW=Math.min(220,Math.round(W*0.36)), right=70;
-    var plotW=W-labelW-right, H=top+items.length*(rowH+gap)+4;
-    var max=niceMax(Math.max.apply(null,items.map(function(x){return Math.max(x.value,opt.prev?x.prev||0:0);})));
-    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(opt.title)+'">';
-    for(var t=0;t<=4;t++){ var gx=labelW+plotW*t/4;
-      s+='<line x1="'+gx+'" y1="'+(top-6)+'" x2="'+gx+'" y2="'+(H-2)+'" stroke="var(--grid)" stroke-width="1"/>'+
-         '<text x="'+gx+'" y="'+(top-10)+'" text-anchor="middle" font-size="10.5" fill="var(--ink-2)">'+short(max*t/4)+'</text>'; }
-    items.forEach(function(x,i){
-      var y=top+i*(rowH+gap), bw=Math.max(0,plotW*x.value/max), col=x.color||'var(--s1)';
-      var maxCh=Math.max(8,Math.floor((labelW-10)/6.6)), full=(W<560&&x.short)?x.short:x.label;
-      var lab=full.length>maxCh?full.slice(0,maxCh-1)+'…':full;
-      s+='<g class="row" data-tip="'+esc(x.tip)+'">'+
-        '<rect class="rowbg" x="0" y="'+(y-2)+'" width="'+W+'" height="'+(rowH+4)+'" rx="6" fill="transparent"/>'+
-        '<text x="'+(labelW-8)+'" y="'+(y+rowH/2+4)+'" text-anchor="end" font-size="12" fill="var(--ink-1)">'+esc(lab)+'</text>';
-      if(bw>0){ var r=Math.min(4,bw/2);
-        s+='<path class="bar" fill="'+col+'" d="M'+labelW+','+(y+3)+' h'+(bw-r)+' a'+r+','+r+' 0 0 1 '+r+','+r+' v'+(rowH-6-2*r)+' a'+r+','+r+' 0 0 1 -'+r+','+r+' h-'+(bw-r)+' z"/>'; }
-      if(opt.prev && x.prev>0){ var px=labelW+plotW*Math.min(1,x.prev/max);
-        s+='<line x1="'+px+'" y1="'+y+'" x2="'+px+'" y2="'+(y+rowH)+'" stroke="var(--ink-1)" stroke-width="2" stroke-linecap="round"/>'; }
-      var lx=labelW+Math.max(bw,(opt.prev&&x.prev>0)?plotW*Math.min(1,x.prev/max):0)+6;
-      if(i<5 && x.value>0) s+='<text x="'+lx+'" y="'+(y+rowH/2+4)+'" font-size="11.5" font-weight="700" fill="var(--ink-1)">'+short(x.value)+'</text>';
-      s+='<rect class="hit" x="0" y="'+(y-2)+'" width="'+W+'" height="'+(rowH+4)+'"/></g>';
-    });
-    box.innerHTML=s+'</svg>';
+  /* Bảng xếp hạng: thanh hiện tại (màu) đè lên thanh tháng trước (xám) */
+  function leaderboard(boxId,moreId,key,items,limit){
+    var box=el(boxId), more=el(moreId); if(!box) return;
+    if(!items.length){ box.innerHTML='<div class="muted" style="padding:18px 6px">Chưa có số liệu.</div>'; if(more) more.classList.add('hidden'); return; }
+    var max=Math.max.apply(null,items.map(function(x){ return Math.max(x.value,x.prev||0); }))||1;
+    var list=showAll[key]?items:items.slice(0,limit);
+    box.innerHTML=list.map(function(x,i){
+      var now=Math.max(0,x.value/max*100), pv=Math.max(0,(x.prev||0)/max*100);
+      return '<div class="lb-row r'+(i+1)+'" data-tip="'+esc(x.tip)+'">'+
+        '<span class="lb-rank">'+(i+1)+'</span>'+
+        '<div class="lb-name"><b>'+esc(x.label)+'</b><small>'+(x.dot?'<i style="background:'+x.dot+'"></i>':'')+x.sub+'</small></div>'+
+        '<div class="lb-track"><span class="lb-prev" style="width:'+pv.toFixed(2)+'%"></span><span class="lb-now" style="width:'+now.toFixed(2)+'%;'+(x.bar?'--bar:'+x.bar:'')+'"></span></div>'+
+        '<div class="lb-val">'+money(x.value)+' đ<small>trước: '+short(x.prev||0)+'</small></div>'+
+        chip(x.growth,x.prev)+'</div>';
+    }).join('');
+    if(more){
+      if(items.length>limit){ more.classList.remove('hidden'); more.textContent=showAll[key]?'Thu gọn':'Xem tất cả '+items.length+' mục ▾';
+        more.onclick=function(){ showAll[key]=!showAll[key]; render(last); }; }
+      else more.classList.add('hidden');
+    }
     bindTips(box);
   }
 
-  /* Cột theo tuần: 2 cột cạnh nhau (tháng này / tháng trước), cách nhau 2px. */
-  function weekChart(weeks){
+  function donut(groups,total){
+    var box=el('dgChartGroup'); if(!box) return;
+    groups=groups.filter(function(g){ return g.revenue>0||g.prevRevenue>0; });
+    if(!groups.length){ box.innerHTML='<div class="muted">Chưa có số liệu.</div>'; return; }
+    var R=78, C=2*Math.PI*R, sum=groups.reduce(function(a,g){return a+Math.max(0,g.revenue);},0)||1, off=0, gapLen=groups.length>1?2.5:0;
+    var segs=groups.map(function(g){
+      var len=Math.max(0,g.revenue)/sum*C, dash=Math.max(0,len-gapLen);
+      var seg='<circle class="seg" cx="100" cy="100" r="'+R+'" fill="none" stroke="'+colorOf(g.name)+'" stroke-width="24" stroke-linecap="butt" '+
+        'stroke-dasharray="'+dash.toFixed(2)+' '+(C-dash).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" '+
+        'data-tip="'+esc('<b>'+esc(g.name)+'</b>'+money(g.revenue)+' đ ('+(Math.round(g.share*10)/10).toLocaleString('vi-VN')+'%)<br>Tháng trước: '+money(g.prevRevenue)+' đ<br>Tăng trưởng: '+gtxt(g.growth))+'"/>';
+      off+=len; return seg;
+    }).join('');
+    box.innerHTML='<div class="donut"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="'+R+'" fill="none" stroke="#eef2f7" stroke-width="24"/>'+segs+'</svg>'+
+      '<div class="donut-center"><b>'+short(total)+'</b><span>tổng doanh số</span></div></div>'+
+      '<div class="gl">'+groups.map(function(g){
+        return '<div class="gl-row" data-tip="'+esc('<b>'+esc(g.name)+'</b>'+money(g.revenue)+' đ<br>Số điểm bán có bán: '+g.pointCount+(g.topService?'<br>Chủ lực: '+esc(g.topService):''))+'">'+
+          '<i style="background:'+colorOf(g.name)+'"></i><b>'+esc(g.name)+'<small>'+money(g.revenue)+' đ</small></b>'+
+          '<span class="pct">'+(Math.round(g.share*10)/10).toLocaleString('vi-VN')+'%</span>'+chip(g.growth,g.prevRevenue)+'</div>';
+      }).join('')+'</div>';
+    bindTips(box);
+  }
+
+  function weeks(ws,elapsed){
     var box=el('dgChartWeek'); if(!box) return;
-    if(!weeks||!weeks.length){ box.innerHTML=''; return; }
-    var W=Math.max(300,box.clientWidth||520), H=240, left=46, bottom=40, top=14;
-    var plotW=W-left-8, plotH=H-top-bottom, n=weeks.length, slot=plotW/n, bw=Math.min(28,(slot-18)/2);
-    var max=niceMax(Math.max.apply(null,weeks.map(function(w){return Math.max(w.revenue,w.prevRevenue);})));
-    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Doanh số theo tuần">';
-    for(var t=0;t<=4;t++){ var gy=top+plotH*(1-t/4);
-      s+='<line x1="'+left+'" y1="'+gy+'" x2="'+(W-8)+'" y2="'+gy+'" stroke="var(--grid)" stroke-width="1"/>'+
-         '<text x="'+(left-6)+'" y="'+(gy+4)+'" text-anchor="end" font-size="10.5" fill="var(--ink-2)">'+short(max*t/4)+'</text>'; }
-    function col(x,v,fill,op){ var h=plotH*v/max; if(h<=0) return ''; var r=Math.min(4,h/2,bw/2), y=top+plotH-h;
-      return '<path fill="'+fill+'"'+(op?' opacity="'+op+'"':'')+' d="M'+x+','+(top+plotH)+' v-'+(h-r)+' a'+r+','+r+' 0 0 1 '+r+',-'+r+' h'+(bw-2*r)+' a'+r+','+r+' 0 0 1 '+r+','+r+' v'+(h-r)+' z"/>'; }
-    weeks.forEach(function(w,i){
-      var cx=left+slot*i+slot/2, x1=cx-bw-1, x2=cx+1;
-      var lab=w.label.split(' (')[0], rng='('+(w.label.split(' (')[1]||'');
-      s+='<g data-tip="'+esc('<b>'+w.label+'</b>Tháng này: '+money(w.revenue)+' đ<br>Tháng trước: '+money(w.prevRevenue)+' đ'+(w.started?'':'<br><i>Chưa tới tuần này</i>'))+'">'+
-        col(x1,w.revenue,'var(--s1)',w.done||!w.started?null:'.55')+col(x2,w.prevRevenue,'var(--prev)')+
-        '<text x="'+cx+'" y="'+(H-bottom+16)+'" text-anchor="middle" font-size="11.5" fill="var(--ink-1)">'+lab+'</text>'+
-        '<text x="'+cx+'" y="'+(H-bottom+30)+'" text-anchor="middle" font-size="10" fill="var(--ink-2)">'+esc(rng)+'</text>'+
-        '<rect class="hit" x="'+(left+slot*i)+'" y="'+top+'" width="'+slot+'" height="'+(plotH+bottom)+'"/></g>';
-    });
-    box.innerHTML=s+'</svg>';
+    if(!ws||!ws.length){ box.innerHTML=''; return; }
+    var max=Math.max.apply(null,ws.map(function(w){return Math.max(w.revenue,w.prevRevenue);}))||1;
+    box.innerHTML=ws.map(function(w,i){
+      var cur=w.started&&!w.done, lab=w.label.split(' (')[0], rng=(w.label.split(' (')[1]||'').replace(')','');
+      var hn=w.revenue/max*100, hp=w.prevRevenue/max*100;
+      return '<div class="wk-col'+(cur?' cur':'')+'" data-tip="'+esc('<b>'+w.label+'</b>Tháng này: '+money(w.revenue)+' đ'+(cur?' (đang diễn ra)':(!w.started?' (chưa tới)':''))+'<br>Tháng trước: '+money(w.prevRevenue)+' đ')+'">'+
+        (cur?'<span class="wk-tag">Tuần này</span>':'')+
+        '<div class="wk-bars"><div class="wk-bar now'+(cur?' partial':'')+'" style="height:'+hn.toFixed(1)+'%">'+(w.revenue>0?'<span class="wk-v">'+short(w.revenue)+'</span>':'')+'</div>'+
+        '<div class="wk-bar prev" style="height:'+hp.toFixed(1)+'%"></div></div>'+
+        '<div class="wk-lb">'+lab+'<small>'+esc(rng)+'</small></div></div>';
+    }).join('');
     bindTips(box);
-  }
-
-  function colorOfGroup(g){
-    if(groupColor[g]) return groupColor[g];
-    var i=groupOrder.length; groupOrder.push(g);
-    groupColor[g]= i<SERIES.length-1 ? SERIES[i] : '#94a3b8';   // nhóm thứ 8 trở đi gộp màu "Khác"
-    return groupColor[g];
   }
 
   function render(d){
-    var has=d&&d.summary&&(d.summary.totalRevenue||d.summary.prevRevenue);
+    if(!d) return;
+    var has=d.summary&&(d.summary.totalRevenue||d.summary.prevRevenue);
     el('dgCharts').classList.toggle('hidden',!has);
-    var plan=(d&&d.huongTuanToi)||[];
+    var plan=d.huongTuanToi||[], icon={goal:'🎯',focus:'🤝',warn:'⚠️',keep:'🚀'};
     el('dgPlanBox').classList.toggle('hidden',!plan.length);
-    var icon={goal:'🎯',focus:'🤝',warn:'⚠️',keep:'🚀'};
-    el('dgPlan').innerHTML=plan.map(function(p){
-      return '<div class="dg-plan-item '+esc(p.level)+'"><b>'+(icon[p.level]||'•')+' '+esc(p.title)+'</b><p>'+esc(p.text)+'</p></div>';
+    el('dgPlan').innerHTML=plan.map(function(p,i){
+      return '<div class="pl '+esc(p.level)+'"><span class="pl-ico">'+(icon[p.level]||'•')+'</span><span class="pl-no">#'+(i+1)+'</span>'+
+        '<div><b>'+esc(p.title)+'</b><p>'+esc(p.text)+'</p></div></div>';
     }).join('');
     if(!has) return;
-    var showUnit=(typeof USER!=='undefined'&&USER&&String(USER.role).toUpperCase()==='ADMIN'&&!d.scopeUnit);
-    // điểm bán (không gồm điểm chưa phát sinh trong cả 2 tháng)
-    var pts=(d.byPoint||[]).filter(function(p){return p.revenue||p.prevRevenue;}).map(function(p){
-      return {label:p.name+(showUnit?' · '+p.donVi:''),short:p.name,value:p.revenue,prev:p.prevRevenue,
-        tip:'<b>'+esc(p.name)+'</b>'+(showUnit?esc(p.donVi)+'<br>':'')+'Tháng này: '+money(p.revenue)+' đ<br>Tháng trước: '+money(p.prevRevenue)+' đ<br>Tăng trưởng: '+pctTxt(p.growth)+
-          '<br>Xếp loại: '+esc(p.rating||'')+(p.topService?'<br>Dịch vụ chủ lực: '+esc(p.topService):'')};
-    });
-    hbar('dgChartPoint',pts,{title:'Doanh số theo điểm bán',prev:true});
-    // nhóm dịch vụ – mỗi nhóm một màu cố định (theo thứ tự doanh số trong bảng nhóm), dùng chung cho biểu đồ dịch vụ
+    var admin=(typeof USER!=='undefined'&&USER&&String(USER.role).toUpperCase()==='ADMIN'&&!d.scopeUnit);
     groupColor={}; groupOrder=[];
-    (d.byGroup||[]).forEach(function(g){ colorOfGroup(g.name); });
-    hbar('dgChartGroup',(d.byGroup||[]).map(function(g){
-      return {label:g.name,value:g.revenue,prev:g.prevRevenue,color:colorOfGroup(g.name),
-        tip:'<b>'+esc(g.name)+'</b>Tháng này: '+money(g.revenue)+' đ ('+(Math.round(g.share*10)/10).toLocaleString('vi-VN')+'%)<br>Tháng trước: '+money(g.prevRevenue)+' đ<br>Tăng trưởng: '+pctTxt(g.growth)+
-          '<br>Số điểm bán có bán: '+g.pointCount+(g.topService?'<br>Dịch vụ chủ lực: '+esc(g.topService):'')};
-    }),{title:'Doanh số theo nhóm dịch vụ',prev:true});
-    var svcs=(d.byService||[]).slice(0,20).map(function(x){
-      return {label:x.name,value:x.revenue,prev:x.prevRevenue,color:colorOfGroup(x.group),
-        tip:'<b>'+esc(x.name)+'</b>Nhóm: '+esc(x.group)+'<br>Tháng này: '+money(x.revenue)+' đ ('+(Math.round(x.share*10)/10).toLocaleString('vi-VN')+'%)<br>Tháng trước: '+money(x.prevRevenue)+' đ<br>Tăng trưởng: '+pctTxt(x.growth)+'<br>Số điểm bán có bán: '+x.pointCount};
+    (d.byGroup||[]).forEach(function(g){ colorOf(g.name); });
+
+    var pts=(d.byPoint||[]).filter(function(p){return p.revenue||p.prevRevenue;}).map(function(p){
+      var rb=p.ratingCode?'<span class="lb-badge dg-'+esc(p.ratingCode)+'">'+esc(p.rating)+'</span>':'';
+      return {label:p.name,sub:(admin?esc(p.donVi)+' · ':'')+rb,value:p.revenue,prev:p.prevRevenue,growth:p.growth,
+        tip:'<b>'+esc(p.name)+'</b>'+(admin?esc(p.donVi)+'<br>':'')+'Tháng này: '+money(p.revenue)+' đ<br>Tháng trước: '+money(p.prevRevenue)+' đ<br>Tăng trưởng: '+gtxt(p.growth)+
+          '<br>Xếp loại: '+esc(p.rating||'')+(p.topService?'<br>Chủ lực: '+esc(p.topService):'')+'<br>Ngày báo cáo: '+(p.reportDays||0)};
     });
-    hbar('dgChartSvc',svcs,{title:'Doanh số theo dịch vụ',prev:true});
-    el('dgSvcLegend').innerHTML=groupOrder.map(function(g){ return '<span><i style="background:'+groupColor[g]+'"></i>'+esc(g)+'</span>'; }).join('')+
-      '<span><span class="lg-tick"></span>Tháng trước</span>';
-    weekChart(d.weeks||[]);
+    el('dgPointSub').textContent=pts.length+' điểm bán có doanh số · thanh màu = tháng này, thanh xám = tháng trước';
+    leaderboard('dgChartPoint','dgPointMore','point',pts,10);
+
+    donut(d.byGroup||[],d.summary.totalRevenue);
+
+    var done=(d.weeks||[]).filter(function(w){return w.started;}).length;
+    el('dgWeekSub').textContent='Đã qua '+(d.elapsedDays||0)+'/'+(d.daysInMonth||0)+' ngày · '+done+' tuần có số liệu';
+    weeks(d.weeks||[],d.elapsedDays);
+
+    var svcs=(d.byService||[]).map(function(x){
+      var c=colorOf(x.group);
+      return {label:x.name,sub:esc(x.group)+' · '+x.pointCount+' điểm bán',dot:c,bar:grad(c),value:x.revenue,prev:x.prevRevenue,growth:x.growth,
+        tip:'<b>'+esc(x.name)+'</b>Nhóm: '+esc(x.group)+'<br>Tháng này: '+money(x.revenue)+' đ ('+(Math.round(x.share*10)/10).toLocaleString('vi-VN')+'%)<br>Tháng trước: '+money(x.prevRevenue)+' đ<br>Tăng trưởng: '+gtxt(x.growth)+'<br>Số điểm bán có bán: '+x.pointCount};
+    });
+    leaderboard('dgChartSvc','dgSvcMore','svc',svcs,10);
+    el('dgSvcLegend').innerHTML=groupOrder.map(function(g){ return '<span><span class="lg-dot" style="background:'+groupColor[g]+'"></span>'+esc(g)+'</span>'; }).join('');
   }
-  var last=null;
-  window.bcnDanhGiaCharts_=function(d){ last=d; try{ render(d); }catch(e){ console.error('Biểu đồ đánh giá:',e); } };
-  window.addEventListener('resize',function(){ clearTimeout(window.__dgT); window.__dgT=setTimeout(function(){ if(last) try{ render(last); }catch(e){} },200); });
+  window.bcnDanhGiaCharts_=function(d){ last=d; showAll={point:false,svc:false}; try{ render(d); }catch(e){ console.error('Biểu đồ đánh giá:',e); } };
 })();
 </script>
 </body>
