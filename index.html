@@ -9515,7 +9515,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V464";
+window.BCN_APP_VERSION = "V465";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
 window.BCN_SERVER_MIN = "V461";
 (function(){
@@ -9878,6 +9878,7 @@ body.ui-mobile #tabRaQuan .rq-pick-btn{margin-left:0}
       .map(function(v){ return '<option value="'+escapeHtml(v)+'">'; }).join('');
     var lastP=null;
     el('menuCfgBody').innerHTML=MC.map(function(m,i){
+      if(/^cfg/.test(m.id)) return '';   // V465: dòng cấu hình (logo...) không hiện trong bảng menu
       var grp='';
       if(m.parent && m.parent!==lastP) grp='<tr class="mc-group"><td colspan="6">▾ '+escapeHtml(m.parent)+'</td></tr>';
       lastP=m.parent||null;
@@ -10750,6 +10751,153 @@ html[data-theme] #tabRaQuan .rq-pick-count{background:var(--brand-50);color:var(
     return true;
   }
   function start(){ var n=0, t=setInterval(function(){ if(build()||++n>40) clearInterval(t); },250); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+</script>
+
+<style id="v465-logo-css">
+html[data-logo] #appPage > .nav::before{background:var(--app-logo) 20px center/32px 32px no-repeat!important}
+.bcn-title-logo{display:none}
+html[data-logo] body.ui-mobile #appPage > .title{display:flex!important;align-items:center;justify-content:center;gap:10px}
+html[data-logo] body.ui-mobile .bcn-title-logo{display:block;width:28px;height:28px;border-radius:8px;object-fit:contain;background:#fff;padding:2px}
+#thLogo{margin-top:22px;padding-top:18px;border-top:1px dashed var(--line,#e2e8f0)}
+#thLogo .lg-row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-top:10px}
+#thLogo .lg-prev{flex:0 0 auto;display:flex;gap:10px;align-items:center}
+#thLogo .lg-prev figure{margin:0;text-align:center;font-size:11.5px;color:#64748b}
+#thLogo .lg-box{width:84px;height:84px;border-radius:16px;border:1px solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden}
+#thLogo .lg-box.dark{background:linear-gradient(180deg,var(--s1,#0b2447),var(--s2,#0a1b33));border:0}
+#thLogo .lg-box img{max-width:76%;max-height:76%;object-fit:contain}
+#thLogo .lg-form{flex:1 1 300px;min-width:0}
+#thLogo .lg-form input{width:100%;min-height:42px}
+#thLogo .lg-help{font-size:12.5px;color:#64748b;margin:6px 0 0;line-height:1.5}
+#thLogo .lg-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#thLogo .lg-act button{min-height:38px!important}
+</style>
+<script id="v465-logo-js">
+/* ===== V465: LOGO CỦA APP (Tham số → Giao diện) =====
+   Link logo lưu chung cho toàn hệ thống trong sheet MENU (dòng Mã menu = cfgLogo, cột Tên hiển thị = link),
+   bộ nhớ trình duyệt giữ lại để màn hình ĐĂNG NHẬP hiện logo ngay cả trước khi đăng nhập. */
+(function(){
+  var LS='bcn_logo_url', MENU_CACHE='bcn_menu_cfg_v1', ROW='cfgLogo';
+  var orig={login:null,icons:[]};
+  function el(id){ return document.getElementById(id); }
+  function role(){ try{ return (typeof USER!=='undefined'&&USER)?String(USER.role||'').toUpperCase():''; }catch(e){ return ''; } }
+
+  /* Đổi link chia sẻ Google Drive thành link ảnh hiển thị được */
+  function normalizeUrl(u){
+    u=String(u||'').trim(); if(!u) return '';
+    var m=/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/.exec(u)||/[?&]id=([\w-]{20,})/.exec(u.indexOf('drive.google')>=0?u:'');
+    if(m) return 'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w512';
+    return u;
+  }
+  function stored(){ try{ return localStorage.getItem(LS)||''; }catch(e){ return ''; } }
+  function store(u){ try{ if(u) localStorage.setItem(LS,u); else localStorage.removeItem(LS); }catch(e){} }
+
+  function apply(u){
+    var r=document.documentElement;
+    var img=document.querySelector('.vnpost-logo-img');
+    if(img && orig.login===null) orig.login=img.getAttribute('src');
+    if(!orig.icons.length) document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(function(l){ orig.icons.push([l,l.getAttribute('href')]); });
+    var title=document.querySelector('#appPage > .title'), tl=title&&title.querySelector('.bcn-title-logo');
+    if(title&&!tl){ tl=document.createElement('img'); tl.className='bcn-title-logo'; tl.alt=''; title.insertBefore(tl,title.firstChild); }
+    if(u){
+      r.setAttribute('data-logo','1'); r.style.setProperty('--app-logo','url("'+u.replace(/"/g,'%22')+'")');
+      if(img) img.src=u; if(tl) tl.src=u;
+      orig.icons.forEach(function(x){ if(x[0].getAttribute('rel')!=='apple-touch-icon') x[0].setAttribute('href',u); });
+    } else {
+      r.removeAttribute('data-logo'); r.style.removeProperty('--app-logo');
+      if(img&&orig.login) img.src=orig.login; if(tl) tl.removeAttribute('src');
+      orig.icons.forEach(function(x){ x[0].setAttribute('href',x[1]); });
+    }
+  }
+  /* Đọc link logo từ cấu hình menu do máy chủ trả về (module menu đã lưu tạm) */
+  function fromMenuCache(){
+    try{
+      var list=JSON.parse(localStorage.getItem(MENU_CACHE)||'null'); if(!Array.isArray(list)) return null;
+      var row=list.filter(function(x){ return x&&x.id===ROW; })[0];
+      return row&&row.show!==false ? normalizeUrl(row.label||'') : '';
+    }catch(e){ return null; }
+  }
+  var last=null;
+  function sync(){
+    var u=fromMenuCache();
+    if(u===null) return;                 // chưa có cấu hình từ máy chủ: giữ logo đã lưu trên máy
+    if(u!==last){ last=u; store(u); apply(u); paint(); }
+  }
+
+  /* ---- Khu vực Logo trong Tham số → Giao diện ---- */
+  function paint(full){
+    var p=el('thLogo'); if(!p) return;
+    if(full!==false){
+      var u=stored(), def=orig.login||'';
+      p.querySelectorAll('.lg-box img').forEach(function(i){ i.src=u||def; });
+      var inp=el('thLogoUrl'); if(inp && document.activeElement!==inp) inp.value=u;
+    }
+    var admin=role()==='ADMIN';
+    el('thLogoSave').style.display=admin?'':'none';
+    el('thLogoReset').style.display=admin?'':'none';
+    el('thLogoUrl').disabled=!admin;
+    el('thLogoNote').innerHTML=admin
+      ?'Dán link ảnh (PNG/JPG/SVG, nền trong suốt càng đẹp). Link <b>Google Drive</b> phải chia sẻ “Bất kỳ ai có đường liên kết”. Bấm <b>Xem thử</b> rồi <b>Lưu cho toàn hệ thống</b>: mọi máy sẽ thấy logo mới ở màn đăng nhập, menu trái và thanh tiêu đề điện thoại.'
+      :'Logo do tài khoản quản trị (ADMIN) thiết lập cho toàn hệ thống.';
+  }
+  function build(){
+    var panel=el('thPanel'); if(!panel) return false;
+    if(el('thLogo')) return true;
+    var d=document.createElement('div'); d.id='thLogo';
+    d.innerHTML='<div class="setting-account-title">Logo của app</div>'+
+      '<div class="setting-card-subtitle">Hiển thị ở màn hình đăng nhập, góc trên menu trái và thanh tiêu đề trên điện thoại.</div>'+
+      '<div class="lg-row"><div class="lg-prev"><figure><div class="lg-box"><img alt=""></div>Đăng nhập</figure>'+
+      '<figure><div class="lg-box dark"><img alt=""></div>Menu</figure></div>'+
+      '<div class="lg-form"><input id="thLogoUrl" type="url" inputmode="url" placeholder="https://... (link ảnh logo)">'+
+      '<p class="lg-help" id="thLogoNote"></p><div id="thLogoMsg" class="msg"></div>'+
+      '<div class="lg-act"><button type="button" id="thLogoTry" class="btn-gray">👁 XEM THỬ</button>'+
+      '<button type="button" id="thLogoSave" class="btn-green">💾 LƯU CHO TOÀN HỆ THỐNG</button>'+
+      '<button type="button" id="thLogoReset" class="btn-gray">↺ LOGO MẶC ĐỊNH</button></div></div></div>';
+    panel.appendChild(d);
+    el('thLogoTry').onclick=function(){ test(normalizeUrl(el('thLogoUrl').value)).then(function(u){ apply(u); p2(u); showMsg('thLogoMsg','Logo hiển thị tốt. Bấm “Lưu cho toàn hệ thống” để áp dụng cho mọi máy.','success'); },function(m){ showMsg('thLogoMsg',m,'error'); }); };
+    el('thLogoSave').onclick=function(){ save(normalizeUrl(el('thLogoUrl').value)); };
+    el('thLogoReset').onclick=function(){ el('thLogoUrl').value=''; save(''); };
+    paint();
+    return true;
+  }
+  function p2(u){ el('thLogo').querySelectorAll('.lg-box img').forEach(function(i){ i.src=u||orig.login||''; }); }
+  function test(u){
+    return new Promise(function(ok,fail){
+      if(!u) return fail('Chưa nhập link logo.');
+      if(!/^(https?:|data:image\/)/i.test(u)) return fail('Link phải bắt đầu bằng https://');
+      var im=new Image(), t=setTimeout(function(){ fail('Không tải được ảnh sau 15 giây. Kiểm tra link hoặc quyền chia sẻ.'); },15000);
+      im.onload=function(){ clearTimeout(t); ok(u); };
+      im.onerror=function(){ clearTimeout(t); fail('Không mở được ảnh từ link này. Kiểm tra link là ảnh và đã chia sẻ công khai.'); };
+      im.src=u;
+    });
+  }
+  function save(u){
+    var run=google&&google.script&&google.script.run;
+    if(!run||typeof run.getMenuConfig!=='function'||typeof run.saveMenuConfig!=='function'){ showMsg('thLogoMsg','Máy chủ Apps Script chưa có chức năng lưu menu (cần bản V455 trở lên).','error'); return; }
+    (u?test(u):Promise.resolve('')).then(function(){
+      showMsg('thLogoMsg','Đang lưu...','warning');
+      google.script.run.withSuccessHandler(function(list){
+        list=(list||[]).filter(function(x){ return x.id!==ROW; });
+        if(u) list.push({order:999,id:ROW,name:'Logo app (link ảnh) – không xóa',label:u,parent:'',show:true});
+        google.script.run.withSuccessHandler(function(saved){
+          if(window.bcnApplyMenu&&Array.isArray(saved)) window.bcnApplyMenu(saved);
+          else { try{ localStorage.setItem(MENU_CACHE,JSON.stringify(saved||list)); }catch(e){} }
+          last=null; store(u); apply(u); sync(); paint();
+          showMsg('thLogoMsg',u?'Đã lưu logo cho toàn hệ thống.':'Đã trở về logo mặc định.','success');
+        }).withFailureHandler(function(e){ showMsg('thLogoMsg',(e&&e.message)||'Không lưu được.','error'); }).saveMenuConfig(TOKEN,list);
+      }).withFailureHandler(function(e){ showMsg('thLogoMsg',(e&&e.message)||'Không đọc được cấu hình.','error'); }).getMenuConfig(TOKEN);
+    },function(m){ showMsg('thLogoMsg',m,'error'); });
+  }
+
+  // áp dụng ngay logo đã lưu trên máy (cả màn hình đăng nhập)
+  apply(stored());
+  function start(){
+    apply(stored());
+    setInterval(sync,2000);
+    var n=0, t=setInterval(function(){ if(build()||++n>60) clearInterval(t); },500);
+    setInterval(function(){ if(el('thLogo')) paint(false); },1500);   // chỉ cập nhật quyền ADMIN
+  }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
 </script>
