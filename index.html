@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta name="bcn-version" content="V473"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
+<meta name="bcn-version" content="V474"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
 <!-- BCN-GITHUB:START -->
   <!-- Khối này chỉ có ở bản chạy trên GitHub Pages (index.html).
        Chỉ cần sửa APP_URL khi Apps Script đổi link triển khai. -->
@@ -9686,19 +9686,31 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.9)}
 #bcnUpdateBar.show{display:flex}
 #bcnUpdateBar button{border:0;border-radius:8px;padding:7px 12px;background:#22c55e;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
 /* V473: nút cập nhật luôn có ở dòng phiên bản */
-.bcn-ver .bcn-upd{display:inline-flex;align-items:center;margin:2px 0 0 6px;padding:2px 10px!important;min-height:0!important;min-width:0!important;height:auto!important;
+.bcn-ver .bcn-upd,#loginVersion > .bcn-upd{display:inline-flex;align-items:center;margin:2px 0 0 6px;padding:2px 10px!important;min-height:0!important;min-width:0!important;height:auto!important;
   border:1px solid currentColor!important;border-radius:999px!important;background:transparent!important;color:inherit!important;
   font:600 11.5px/1.5 inherit!important;cursor:pointer;box-shadow:none!important;opacity:.9;vertical-align:middle;white-space:nowrap;width:auto!important}
-.bcn-ver .bcn-upd:disabled{opacity:.55;cursor:default}
-.bcn-ver .bcn-upd.has-new{background:#22c55e!important;border-color:#22c55e!important;color:#fff!important;opacity:1;animation:bcnUpdPulse 1.6s ease-in-out infinite}
+.bcn-ver .bcn-upd:disabled,#loginVersion > .bcn-upd:disabled{opacity:.55;cursor:default}
+.bcn-ver .bcn-upd.has-new,#loginVersion > .bcn-upd.has-new{background:#22c55e!important;border-color:#22c55e!important;color:#fff!important;opacity:1;animation:bcnUpdPulse 1.6s ease-in-out infinite}
 @keyframes bcnUpdPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+/* V474: nút cập nhật ở màn hình đăng nhập và thẻ người dùng (điện thoại) */
+#loginVersion{flex-wrap:wrap;justify-content:center}
+#loginVersion > .bcn-upd{margin:0 0 0 4px;color:#0b5cad!important}
+#mobileUserInfoSource > .bcn-upd{display:none}
+body.ui-mobile #mobileUserInfoSource{grid-template-areas:"av name role" "av unit role" "av dept upd"!important}
+body.ui-mobile #mobileUserInfoSource .info:nth-child(4){justify-self:end}
+body.ui-mobile #mobileUserInfoSource > .bcn-upd{display:inline-flex;grid-area:upd;justify-self:end;align-self:end;position:relative;z-index:1;
+  margin:4px 0 0!important;padding:3px 10px!important;min-height:0!important;min-width:0!important;width:auto!important;height:auto!important;
+  border:1px solid rgba(255,255,255,.6)!important;border-radius:999px!important;background:rgba(255,255,255,.16)!important;color:#fff!important;
+  font:700 11px/1.4 inherit!important;white-space:nowrap;box-shadow:none!important;cursor:pointer}
+body.ui-mobile #mobileUserInfoSource > .bcn-upd.has-new{background:#22c55e!important;border-color:#fff!important;animation:bcnUpdPulse 1.6s ease-in-out infinite}
+body.ui-mobile #mobileUserInfoSource > .bcn-upd:disabled{opacity:.7}
 #mobileMoreButton.bcn-has-update{position:relative}
 #mobileMoreButton.bcn-has-update::after{content:"";position:absolute;top:6px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #fff}
 </style>
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V473";
+window.BCN_APP_VERSION = "V474";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
@@ -9809,14 +9821,18 @@ window.BCN_SERVER_MIN = "V461";
   var btnState=null, btnTimer=0;
   function paintBtn(state){
     if(state!==undefined){ btnState=state; clearTimeout(btnTimer); if(state==='latest'||state==='fail') btnTimer=setTimeout(function(){ btnState=null; paintBtn(); },6000); }
-    document.querySelectorAll('.bcn-ver').forEach(function(e){
-      var a=e.querySelector('.bcn-upd');
+    var hosts=[].slice.call(document.querySelectorAll('.bcn-ver'));
+    var lv=document.getElementById('loginVersion'); if(lv) hosts.push(lv);
+    var uc=document.getElementById('mobileUserInfoSource'); if(uc) hosts.push(uc);
+    hosts.forEach(function(e){
+      var a=e.querySelector(':scope > .bcn-upd');
       if(!a){ a=document.createElement('button'); a.type='button'; a.className='bcn-upd';
         a.addEventListener('click',function(ev){ ev.preventDefault(); ev.stopPropagation();
           if(latestV) doReload(); else checkUpdate(true); });
         e.appendChild(a); }
       a.classList.toggle('has-new',!!latestV);
       a.disabled=(btnState==='checking');
+      a.title='Kiểm tra / cập nhật phiên bản mới';
       a.textContent = latestV ? '⟳ Cập nhật '+latestV
         : btnState==='checking' ? 'Đang kiểm tra…'
         : btnState==='latest' ? '✓ Đang dùng bản mới nhất'
@@ -9865,6 +9881,7 @@ window.BCN_SERVER_MIN = "V461";
     setInterval(function(){
       var n=document.querySelectorAll('.bcn-ver').length; mount_();
       if(document.querySelectorAll('.bcn-ver').length!==n) paint();
+      else if(['loginVersion','mobileUserInfoSource'].some(function(id){ var e=document.getElementById(id); return e&&!e.querySelector(':scope > .bcn-upd'); })) paintBtn();
     },3000);
     checkUpdate();
     setInterval(function(){ if(!document.hidden) checkUpdate(); },3*60*1000);
