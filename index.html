@@ -9618,40 +9618,39 @@ body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-la
 body.ui-mobile #mobileBottomNav > button.is-active::before{background:var(--cb,var(--brand-50))}
 body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 </style>
-<style id="v471-dock-css">
-/* ===== V471: Dock điện thoại – chữ đậm, icon dạng ô màu nổi bật ===== */
-#mobileBottomNav [data-target="btnNhap"]{--c:#0284c7;--c2:#38bdf8;
-  --dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 3h9l-2.5 2.5H6v12.5h12.5v-5.5L21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M18.6 2.4a2.05 2.05 0 0 1 2.95 2.9l-9.2 9.25-3.9.95.95-3.9z'/%3E%3C/svg%3E")}
-#mobileBottomNav [data-target="btnXem"]{--c:#059669;--c2:#34d399;
-  --dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1zm-1 9v2h2v-2zm4 0v2h4v-2zm-4 4v2h2v-2zm4 0v2h4v-2z'/%3E%3C/svg%3E")}
-#mobileBottomNav [data-target="btnDash"]{--c:#ea580c;--c2:#fb923c;
-  --dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='12' width='4.6' height='9' rx='1.6'/%3E%3Crect x='9.7' y='7' width='4.6' height='14' rx='1.6'/%3E%3Crect x='16.4' y='3' width='4.6' height='18' rx='1.6'/%3E%3C/svg%3E")}
-#mobileBottomNav [data-target="btnGuiBaoCao"]{--c:#7c3aed;--c2:#a78bfa;
-  --dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21.6 2.4a1 1 0 0 0-1.05-.23L2.8 8.6a1 1 0 0 0-.08 1.86l7.1 3.1 6.2-6.2 1.4 1.4-6.2 6.2 3.1 7.1a1 1 0 0 0 1.86-.08l6.43-17.75a1 1 0 0 0-.21-1.03z'/%3E%3C/svg%3E")}
-#mobileBottomNav #mobileMoreButton{--c:var(--brand-700,#0b5cad);--c2:var(--brand,#0b5cad);
-  --dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='3' width='8' height='8' rx='2.5'/%3E%3Crect x='13' y='3' width='8' height='8' rx='4'/%3E%3Crect x='3' y='13' width='8' height='8' rx='2.5'/%3E%3Crect x='13' y='13' width='8' height='8' rx='2.5'/%3E%3C/svg%3E")}
-body.ui-mobile #mobileBottomNav > button{gap:4px}
+<style id="v472-hide-title-css">
+/* ===== V472: ẩn dòng tiêu đề "BÁO CÁO SỐ LIỆU BÁN HÀNG" sau khi đăng nhập ===== */
+html body.ui-mobile #appPage > .title,
+html[data-logo] body.ui-mobile #appPage > .title{display:none!important}
+body.ui-mobile #mobileUserInfoSource{margin-top:calc(12px + env(safe-area-inset-top))!important}
+/* Máy tính: giữ thanh trên (có ô thông tin người dùng) nhưng bỏ chữ tiêu đề */
+html body:not(.ui-mobile) #appPage > .title{font-size:0!important;color:transparent!important;letter-spacing:0!important}
+</style>
+<style id="v472-dock-css">
+/* ===== V472: Dock điện thoại – icon nét mảnh 2 tông, chữ đậm, màu theo bộ màu Tham số ===== */
+#mobileBottomNav [data-target="btnNhap"]{--dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='15' height='16' rx='3' fill='black' fill-opacity='.22' stroke='none'/%3E%3Cpath fill='none' d='M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6'/%3E%3Cpath fill='none' d='M18.4 2.6a2.1 2.1 0 0 1 3 3L13 14l-4 1 1-4z'/%3E%3C/svg%3E")}
+#mobileBottomNav [data-target="btnXem"]{--dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' fill-opacity='.22' d='M6 2.5h8l5.5 5.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5z'/%3E%3Cpath fill='none' d='M14 2.5V8h5.5M8.5 13h7M8.5 17h5'/%3E%3C/svg%3E")}
+#mobileBottomNav [data-target="btnDash"]{--dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' fill-opacity='.22' d='M12 3a9 9 0 1 0 9 9h-9z'/%3E%3Cpath fill='none' d='M15 2.6A9 9 0 0 1 21.4 9H15z'/%3E%3C/svg%3E")}
+#mobileBottomNav [data-target="btnGuiBaoCao"]{--dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' fill-opacity='.22' d='M21.5 2.5 2.8 9.6l7.5 3.6 3.6 7.6z'/%3E%3Cpath fill='none' d='M10.3 13.7 21.5 2.5'/%3E%3C/svg%3E")}
+#mobileBottomNav #mobileMoreButton{--dico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7.5' height='7.5' rx='2.2' fill='black' fill-opacity='.22'/%3E%3Crect x='13.5' y='3' width='7.5' height='7.5' rx='3.75' fill='black' fill-opacity='.22'/%3E%3Crect x='3' y='13.5' width='7.5' height='7.5' rx='2.2' fill='black' fill-opacity='.22'/%3E%3Crect x='13.5' y='13.5' width='7.5' height='7.5' rx='2.2' fill='black' fill-opacity='.22'/%3E%3C/svg%3E")}
+body.ui-mobile #mobileBottomNav > button{gap:3px}
 body.ui-mobile #mobileBottomNav > button .mnav-icon{
-  position:relative;width:32px;height:32px;flex:0 0 32px;border-radius:11px;font-size:0;
-  background:linear-gradient(145deg,var(--c2,#94a3b8),var(--c,#64748b));
-  -webkit-mask:none;mask:none;
-  box-shadow:0 4px 10px -4px var(--c,#64748b),inset 0 1px 0 rgba(255,255,255,.35);
-  transition:transform .18s ease,box-shadow .18s ease;
-}
-body.ui-mobile #mobileBottomNav > button .mnav-icon::after{
-  content:"";position:absolute;inset:7px;background:#fff;
+  position:relative;width:26px;height:26px;flex:0 0 26px;font-size:0;
+  background:#64748b;color:#64748b;
   -webkit-mask:var(--dico,var(--ico)) center/contain no-repeat;
           mask:var(--dico,var(--ico)) center/contain no-repeat;
+  transition:transform .18s ease,background-color .18s ease;
 }
-body.ui-mobile #mobileBottomNav > button .mnav-label{color:#334155;font-weight:800;font-size:11.5px;letter-spacing:-.1px}
-body.ui-mobile #mobileBottomNav > button.is-active::before{display:none}
+body.ui-mobile #mobileBottomNav > button .mnav-label{color:#475569;font-weight:700;font-size:11.5px;letter-spacing:-.1px}
+body.ui-mobile #mobileBottomNav > button.is-active::before,
+body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"]::before{
+  content:"";display:block;position:absolute;left:50%;top:6px;width:54px;height:32px;margin:0 0 0 -27px;
+  border-radius:999px;background:var(--brand-50,#e8f1fb);z-index:-1;
+}
 body.ui-mobile #mobileBottomNav > button.is-active .mnav-icon,
-body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-icon{
-  transform:translateY(-2px) scale(1.08);
-  box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c),0 8px 16px -6px var(--c);
-}
+body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-icon{background:var(--brand,#0b5cad)}
 body.ui-mobile #mobileBottomNav > button.is-active .mnav-label,
-body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-label{color:var(--c);font-weight:900}
+body.ui-mobile #mobileBottomNav #mobileMoreButton[aria-expanded="true"] .mnav-label{color:var(--brand,#0b5cad);font-weight:800}
 body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.9)}
 </style>
 
@@ -9689,7 +9688,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.9)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V471";
+window.BCN_APP_VERSION = "V472";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
