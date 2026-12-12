@@ -1394,7 +1394,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
 
     <div class="login-footer">
       <div class="login-version" id="loginVersion">
-        <span>Phiên bản <b id="loginAppVersion">V466</b></span>
+        <span>Phiên bản <b id="loginAppVersion">V467</b></span>
         <span class="dot" aria-hidden="true"></span>
         <span>Ngày tạo <b id="loginAppCreated">12/12/2026</b></span>
       </div>
@@ -9604,7 +9604,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V466";
+window.BCN_APP_VERSION = "V467";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
@@ -10988,6 +10988,160 @@ html[data-logo] body.ui-mobile .bcn-title-logo{display:block;width:28px;height:2
     setInterval(sync,2000);
     var n=0, t=setInterval(function(){ if(build()||++n>60) clearInterval(t); },500);
     setInterval(function(){ if(el('thLogo')) paint(false); },1500);   // chỉ cập nhật quyền ADMIN
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+</script>
+<style id="v467-bg-css">
+/* ===== V467: ẢNH NỀN DESKTOP (Tham số → Giao diện). Chỉ áp dụng trên máy tính (không có body.ui-mobile). ===== */
+html[data-appbg] body:not(.ui-mobile),
+html[data-appbg] body.v59-login-visible:not(.ui-mobile){
+  background:linear-gradient(rgba(244,246,251,var(--app-bg-veil,.35)),rgba(244,246,251,var(--app-bg-veil,.35))),var(--app-bg) center/cover no-repeat fixed!important;
+}
+html[data-appbg] body:not(.ui-mobile) #appPage{background:transparent!important}
+html[data-appbg] body:not(.ui-mobile) #uiSectionHeader{text-shadow:0 1px 2px rgba(255,255,255,.85)}
+#thBg{margin-top:22px;padding-top:18px;border-top:1px dashed var(--line,#e2e8f0)}
+#thBg .bg-row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-top:10px}
+#thBg .bg-prev{flex:0 0 auto;width:220px;height:124px;border-radius:14px;border:1px solid var(--line,#e2e8f0);background:#f4f6fb center/cover no-repeat;
+  position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px}
+#thBg .bg-prev .bg-veil{position:absolute;inset:0;background:rgba(244,246,251,var(--pv,.35))}
+#thBg .bg-prev .bg-card{position:relative;width:62%;height:56%;background:#fff;border-radius:8px;box-shadow:0 6px 16px -8px rgba(15,23,42,.35)}
+#thBg .bg-form{flex:1 1 300px;min-width:0}
+#thBg .bg-form input[type=url]{width:100%;min-height:42px}
+#thBg .bg-veil-row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:#475569}
+#thBg .bg-veil-row input{flex:1;max-width:260px;height:22px!important;min-height:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;accent-color:var(--brand,#0b5cad)}
+#thBg .bg-help{font-size:12.5px;color:#64748b;margin:6px 0 0;line-height:1.5}
+#thBg .bg-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#thBg .bg-act button{min-height:38px!important}
+</style>
+<script id="v467-bg-js">
+/* ===== V467: ẢNH NỀN DESKTOP (Tham số → Giao diện) =====
+   Lưu chung cho toàn hệ thống trong sheet MENU: dòng cfgBg (Tên hiển thị = link ảnh), dòng cfgBgVeil (Tên hiển thị = độ phủ trắng 0–90).
+   Bộ nhớ trình duyệt giữ lại để màn hình ĐĂNG NHẬP cũng có ảnh nền. */
+(function(){
+  var LS='bcn_bg_url', LSV='bcn_bg_veil', MENU_CACHE='bcn_menu_cfg_v1', ROW='cfgBg', ROWV='cfgBgVeil', DEF_VEIL=35;
+  function el(id){ return document.getElementById(id); }
+  function role(){ try{ return (typeof USER!=='undefined'&&USER)?String(USER.role||'').toUpperCase():''; }catch(e){ return ''; } }
+  function normalizeUrl(u){
+    u=String(u||'').trim(); if(!u) return '';
+    var m=/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/.exec(u)||/[?&]id=([\w-]{20,})/.exec(u.indexOf('drive.google')>=0?u:'');
+    if(m) return 'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w2400';
+    return u;
+  }
+  function clampVeil(v){ v=Math.round(Number(v)); return isFinite(v)?Math.max(0,Math.min(90,v)):DEF_VEIL; }
+  function stored(){ try{ return localStorage.getItem(LS)||''; }catch(e){ return ''; } }
+  function storedVeil(){ try{ var v=localStorage.getItem(LSV); return v===null?DEF_VEIL:clampVeil(v); }catch(e){ return DEF_VEIL; } }
+  function store(u,v){ try{ if(u) localStorage.setItem(LS,u); else localStorage.removeItem(LS); localStorage.setItem(LSV,String(v)); }catch(e){} }
+  function cssUrl(u){ return 'url("'+u.replace(/"/g,'%22')+'")'; }
+
+  function apply(u,v){
+    var r=document.documentElement;
+    if(u){ r.setAttribute('data-appbg','1'); r.style.setProperty('--app-bg',cssUrl(u)); r.style.setProperty('--app-bg-veil',String(clampVeil(v)/100)); }
+    else { r.removeAttribute('data-appbg'); r.style.removeProperty('--app-bg'); r.style.removeProperty('--app-bg-veil'); }
+  }
+  function fromMenuCache(){
+    try{
+      var list=JSON.parse(localStorage.getItem(MENU_CACHE)||'null'); if(!Array.isArray(list)) return null;
+      var row=list.filter(function(x){ return x&&x.id===ROW; })[0], rv=list.filter(function(x){ return x&&x.id===ROWV; })[0];
+      return { u: row&&row.show!==false ? normalizeUrl(row.label||'') : '', v: rv&&rv.label!=='' ? clampVeil(rv.label) : DEF_VEIL };
+    }catch(e){ return null; }
+  }
+  var last=null;
+  function sync(){
+    var c=fromMenuCache(); if(c===null) return;
+    var key=c.u+'|'+c.v;
+    if(key!==last){ last=key; store(c.u,c.v); apply(c.u,c.v); paint(); }
+  }
+
+  function preview(u,v){
+    var p=el('thBgPrev'); if(!p) return;
+    p.style.backgroundImage=u?cssUrl(u):'none';
+    p.style.setProperty('--pv',String(clampVeil(v)/100));
+    el('thBgEmpty').style.display=u?'none':'';
+    el('thBgVeilVal').textContent=clampVeil(v)+'%';
+  }
+  function paint(full){
+    var p=el('thBg'); if(!p) return;
+    if(full!==false){
+      var u=stored(), v=storedVeil();
+      var inp=el('thBgUrl'); if(inp && document.activeElement!==inp) inp.value=u;
+      var rg=el('thBgVeil'); if(rg && document.activeElement!==rg) rg.value=v;
+      preview(u,v);
+    }
+    var admin=role()==='ADMIN';
+    el('thBgSave').style.display=admin?'':'none';
+    el('thBgReset').style.display=admin?'':'none';
+    el('thBgUrl').disabled=!admin; el('thBgVeil').disabled=!admin;
+    el('thBgNote').innerHTML=admin
+      ?'Dán link ảnh (JPG/PNG, nên ảnh ngang từ 1920px). Link <b>Google Drive</b> phải chia sẻ “Bất kỳ ai có đường liên kết”. Bấm <b>Xem thử</b> rồi <b>Lưu cho toàn hệ thống</b>: mọi máy tính sẽ có ảnh nền này ở màn đăng nhập và trong app. Điện thoại giữ nền như cũ.'
+      :'Ảnh nền do tài khoản quản trị (ADMIN) thiết lập cho toàn hệ thống.';
+  }
+  function build(n){
+    var panel=el('thPanel'); if(!panel) return false;
+    if(el('thBg')) return true;
+    if(!el('thLogo') && n<20) return false;   // đợi khu Logo dựng xong để đặt ảnh nền ngay dưới
+    var d=document.createElement('div'); d.id='thBg';
+    d.innerHTML='<div class="setting-account-title">Ảnh nền giao diện máy tính</div>'+
+      '<div class="setting-card-subtitle">Ảnh phủ toàn bộ nền phía sau các khung nội dung, cả màn hình đăng nhập. Chỉ áp dụng trên máy tính.</div>'+
+      '<div class="bg-row"><div class="bg-prev" id="thBgPrev"><div class="bg-veil"></div><div class="bg-card"></div>'+
+      '<span id="thBgEmpty" style="position:absolute;bottom:6px">Chưa có ảnh nền</span></div>'+
+      '<div class="bg-form"><input id="thBgUrl" type="url" inputmode="url" placeholder="https://... (link ảnh nền)">'+
+      '<div class="bg-veil-row"><span>Độ phủ trắng (chữ dễ đọc hơn)</span><input id="thBgVeil" type="range" min="0" max="90" step="5"><b id="thBgVeilVal"></b></div>'+
+      '<p class="bg-help" id="thBgNote"></p><div id="thBgMsg" class="msg"></div>'+
+      '<div class="bg-act"><button type="button" id="thBgTry" class="btn-gray">👁 XEM THỬ</button>'+
+      '<button type="button" id="thBgSave" class="btn-green">💾 LƯU CHO TOÀN HỆ THỐNG</button>'+
+      '<button type="button" id="thBgReset" class="btn-gray">↺ BỎ ẢNH NỀN</button></div></div></div>';
+    var logo=el('thLogo'); if(logo&&logo.nextSibling) panel.insertBefore(d,logo.nextSibling); else panel.appendChild(d);
+    el('thBgVeil').addEventListener('input',function(){
+      var u=normalizeUrl(el('thBgUrl').value)||stored(), v=el('thBgVeil').value;
+      preview(u,v); if(document.documentElement.hasAttribute('data-appbg')) document.documentElement.style.setProperty('--app-bg-veil',String(clampVeil(v)/100));
+    });
+    el('thBgTry').onclick=function(){
+      var v=el('thBgVeil').value;
+      test(normalizeUrl(el('thBgUrl').value)).then(function(u){ apply(u,v); preview(u,v); showMsg('thBgMsg','Ảnh nền hiển thị tốt. Bấm “Lưu cho toàn hệ thống” để áp dụng cho mọi máy tính.','success'); },function(m){ showMsg('thBgMsg',m,'error'); });
+    };
+    el('thBgSave').onclick=function(){ save(normalizeUrl(el('thBgUrl').value),clampVeil(el('thBgVeil').value)); };
+    el('thBgReset').onclick=function(){ el('thBgUrl').value=''; save('',storedVeil()); };
+    paint();
+    return true;
+  }
+  function test(u){
+    return new Promise(function(ok,fail){
+      if(!u) return fail('Chưa nhập link ảnh nền.');
+      if(!/^(https?:|data:image\/)/i.test(u)) return fail('Link phải bắt đầu bằng https://');
+      var im=new Image(), t=setTimeout(function(){ fail('Không tải được ảnh sau 20 giây. Kiểm tra link hoặc quyền chia sẻ.'); },20000);
+      im.onload=function(){ clearTimeout(t); ok(u); };
+      im.onerror=function(){ clearTimeout(t); fail('Không mở được ảnh từ link này. Kiểm tra link là ảnh và đã chia sẻ công khai.'); };
+      im.src=u;
+    });
+  }
+  function save(u,v){
+    var run=google&&google.script&&google.script.run;
+    if(!run||typeof run.getMenuConfig!=='function'||typeof run.saveMenuConfig!=='function'){ showMsg('thBgMsg','Máy chủ Apps Script chưa có chức năng lưu menu (cần bản V455 trở lên).','error'); return; }
+    (u?test(u):Promise.resolve('')).then(function(){
+      showMsg('thBgMsg','Đang lưu...','warning');
+      google.script.run.withSuccessHandler(function(list){
+        list=(list||[]).filter(function(x){ return x.id!==ROW && x.id!==ROWV; });
+        if(u){
+          list.push({order:998,id:ROW,name:'Ảnh nền desktop (link ảnh) – không xóa',label:u,parent:'',show:true});
+          list.push({order:998,id:ROWV,name:'Độ phủ trắng ảnh nền (0-90) – không xóa',label:String(v),parent:'',show:true});
+        }
+        google.script.run.withSuccessHandler(function(saved){
+          if(window.bcnApplyMenu&&Array.isArray(saved)) window.bcnApplyMenu(saved);
+          else { try{ localStorage.setItem(MENU_CACHE,JSON.stringify(saved||list)); }catch(e){} }
+          last=null; store(u,v); apply(u,v); sync(); paint();
+          showMsg('thBgMsg',u?'Đã lưu ảnh nền cho toàn hệ thống.':'Đã bỏ ảnh nền.','success');
+        }).withFailureHandler(function(e){ showMsg('thBgMsg',(e&&e.message)||'Không lưu được.','error'); }).saveMenuConfig(TOKEN,list);
+      }).withFailureHandler(function(e){ showMsg('thBgMsg',(e&&e.message)||'Không đọc được cấu hình.','error'); }).getMenuConfig(TOKEN);
+    },function(m){ showMsg('thBgMsg',m,'error'); });
+  }
+
+  apply(stored(),storedVeil());
+  function start(){
+    apply(stored(),storedVeil());
+    setInterval(sync,2000);
+    var n=0, t=setInterval(function(){ if(build(n)||++n>60) clearInterval(t); },500);
+    setInterval(function(){ if(el('thBg')) paint(false); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
