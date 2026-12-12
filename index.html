@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<meta name="bcn-version" content="V473"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
 <!-- BCN-GITHUB:START -->
   <!-- Khối này chỉ có ở bản chạy trên GitHub Pages (index.html).
        Chỉ cần sửa APP_URL khi Apps Script đổi link triển khai. -->
@@ -9684,11 +9685,20 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.9)}
   font:600 13px/1.3 "Be Vietnam Pro",Arial,sans-serif;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);max-width:calc(100vw - 24px)}
 #bcnUpdateBar.show{display:flex}
 #bcnUpdateBar button{border:0;border-radius:8px;padding:7px 12px;background:#22c55e;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+/* V473: nút cập nhật luôn có ở dòng phiên bản */
+.bcn-ver .bcn-upd{display:inline-flex;align-items:center;margin:2px 0 0 6px;padding:2px 10px!important;min-height:0!important;min-width:0!important;height:auto!important;
+  border:1px solid currentColor!important;border-radius:999px!important;background:transparent!important;color:inherit!important;
+  font:600 11.5px/1.5 inherit!important;cursor:pointer;box-shadow:none!important;opacity:.9;vertical-align:middle;white-space:nowrap;width:auto!important}
+.bcn-ver .bcn-upd:disabled{opacity:.55;cursor:default}
+.bcn-ver .bcn-upd.has-new{background:#22c55e!important;border-color:#22c55e!important;color:#fff!important;opacity:1;animation:bcnUpdPulse 1.6s ease-in-out infinite}
+@keyframes bcnUpdPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+#mobileMoreButton.bcn-has-update{position:relative}
+#mobileMoreButton.bcn-has-update::after{content:"";position:absolute;top:6px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #fff}
 </style>
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V472";
+window.BCN_APP_VERSION = "V473";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
@@ -9711,6 +9721,13 @@ window.BCN_SERVER_MIN = "V461";
     var d=document.createElement('div'); d.className='bcn-ver'; d.id=id;
     if(before) parent.insertBefore(d,before); else parent.appendChild(d);
   }
+  function mount_(){
+    add(document.querySelector('.login-help'),'bcnVerLogin');
+    add(document.querySelector('#appPage > .nav'),'bcnVerNav');
+    add(document.getElementById('mobileMoreMenu'),'bcnVerMore');
+    var sp=document.querySelector('#tabSetting .setting-page');
+    if(sp){ var h=sp.querySelector('h3'); add(sp,'bcnVerSetting',h?h.nextSibling:null); }
+  }
   function mount(){
     add(document.querySelector('.login-help'),'bcnVerLogin');
     add(document.querySelector('#appPage > .nav'),'bcnVerNav');
@@ -9731,24 +9748,85 @@ window.BCN_SERVER_MIN = "V461";
         .getAppVersion();
     }catch(e){ serverV='?'; paint(); }
   }
-  /* V458: kiểm tra bản mới – chạy cả trên GitHub Pages lẫn khi mở qua link Apps Script (/exec) */
+  /* V473: kiểm tra bản mới – chắc chắn hơn:
+     - đọc số phiên bản ở thẻ <meta name="bcn-version"> đầu file (chỉ tải ~8KB đầu, không tải cả trang)
+     - kiểm tra cả GitHub Pages lẫn raw.githubusercontent, lấy số lớn hơn
+     - kiểm tra mỗi 3 phút + khi quay lại app (visibility/focus/pageshow/online)
+     - luôn có nút "Kiểm tra cập nhật" / "Cập nhật Vxxx" ở dòng phiên bản (menu Thêm, thanh bên, Tham số, đăng nhập)
+     - "Để sau" chỉ ẩn thẻ nổi, nút ở dòng phiên bản vẫn còn */
   var RAW='https://raw.githubusercontent.com/nhatgiang2004/bcn/main/index.html';
+  var PAGES='https://nhatgiang2004.github.io/bcn/index.html';
+  var onGh=/github\.io$/i.test(location.hostname);
   function vnum(v){ var m=/(\d+)/.exec(String(v||'')); return m?Number(m[1]):0; }
-  var snoozeUntil=0;
-  function checkUpdate(){
-    if(Date.now()<snoozeUntil) return;
-    var onGh=/github\.io$/i.test(location.hostname);
-    var url=onGh ? location.pathname+'?vcheck='+Date.now() : RAW+'?t='+Date.now();
-    fetch(url,{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
-      var m=/window\.BCN_APP_VERSION\s*=\s*"([^"]+)"/.exec(t||'');
-      if(m && vnum(m[1])>vnum(V)) showBar(m[1]);
-    }).catch(function(){});
+  var snoozeUntil=0, latestV='', checking=false, lastCheck=0;
+  var SKEY='bcn_update_target';
+  function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){} return null; }
+  function parseVer(t){
+    var m=/<meta\s+name="bcn-version"\s+content="([^"]+)"/i.exec(t||'')||/window\.BCN_APP_VERSION\s*=\s*"([^"]+)"/.exec(t||'');
+    return m?m[1]:'';
+  }
+  function getVer(url){
+    var u=url+(url.indexOf('?')<0?'?':'&')+'vcheck='+Date.now();
+    var full=function(){ return fetch(u+'&full=1',{cache:'no-store'}).then(function(r2){ return r2.ok?r2.text():''; }).then(parseVer).catch(function(){ return ''; }); };
+    return fetch(u,{cache:'no-store',headers:{'Range':'bytes=0-8191'}}).then(function(r){
+      if(!r.ok && r.status!==206) return '';
+      return r.text().then(function(t){
+        var v=parseVer(t);
+        if(v||r.status!==206) return v;
+        /* file cũ chưa có thẻ meta ở đầu: tải cả file */
+        return full();
+      });
+    }).catch(full); /* trình duyệt chặn Range: tải cả file */
+  }
+  function checkUpdate(manual){
+    if(checking) return Promise.resolve(latestV);
+    if(!manual && Date.now()-lastCheck<60*1000) return Promise.resolve(latestV);
+    checking=true; lastCheck=Date.now(); paintBtn(manual?'checking':null);
+    var srcs=[getVer(RAW)];
+    if(onGh) srcs.push(getVer(location.origin+location.pathname));
+    return Promise.all(srcs).then(function(vs){
+      checking=false;
+      var best=''; vs.forEach(function(v){ if(vnum(v)>vnum(best)) best=v; });
+      if(!best){ paintBtn(manual?'fail':null); return ''; }
+      if(vnum(best)>vnum(V)){
+        latestV=best; paintBtn();
+        if(manual || Date.now()>=snoozeUntil) showBar(best);
+      } else {
+        latestV=''; ss(SKEY,null); paintBtn(manual?'latest':null);
+        var b=document.getElementById('bcnUpdateBar'); if(b) b.classList.remove('show');
+      }
+      return best;
+    });
   }
   function doReload(){
-    var u=location.pathname+'?v='+Date.now();
-    if(/github\.io$/i.test(location.hostname)){ location.replace(u); return; }
+    ss(SKEY,latestV||'');
+    var u=location.pathname+'?v='+Date.now()+location.hash;
+    if(onGh){ location.replace(u); return; }
     try{ window.top.location.reload(); }catch(e){ location.reload(); }
   }
+  function openGh(){ try{ window.top.location.href=PAGES+'?v='+Date.now(); }catch(e){ window.open(PAGES+'?v='+Date.now(),'_blank'); } }
+  /* Nút luôn có ở dòng phiên bản */
+  var btnState=null, btnTimer=0;
+  function paintBtn(state){
+    if(state!==undefined){ btnState=state; clearTimeout(btnTimer); if(state==='latest'||state==='fail') btnTimer=setTimeout(function(){ btnState=null; paintBtn(); },6000); }
+    document.querySelectorAll('.bcn-ver').forEach(function(e){
+      var a=e.querySelector('.bcn-upd');
+      if(!a){ a=document.createElement('button'); a.type='button'; a.className='bcn-upd';
+        a.addEventListener('click',function(ev){ ev.preventDefault(); ev.stopPropagation();
+          if(latestV) doReload(); else checkUpdate(true); });
+        e.appendChild(a); }
+      a.classList.toggle('has-new',!!latestV);
+      a.disabled=(btnState==='checking');
+      a.textContent = latestV ? '⟳ Cập nhật '+latestV
+        : btnState==='checking' ? 'Đang kiểm tra…'
+        : btnState==='latest' ? '✓ Đang dùng bản mới nhất'
+        : btnState==='fail' ? 'Không kiểm tra được – thử lại'
+        : '⟳ Kiểm tra cập nhật';
+    });
+    var mb=document.getElementById('mobileMoreButton'); if(mb) mb.classList.toggle('bcn-has-update',!!latestV);
+  }
+  var _paint=paint; paint=function(){ _paint(); paintBtn(); };
+  window.bcnCheckUpdate=function(){ return checkUpdate(true); };
   function showBar(nv){
     var b=document.getElementById('bcnUpdateBar');
     if(!b){
@@ -9756,20 +9834,45 @@ window.BCN_SERVER_MIN = "V461";
       b.innerHTML='<div class="ub-ico" aria-hidden="true">⟳</div>'+
         '<div class="ub-txt"><b>Đã có phiên bản mới</b><span></span></div>'+
         '<div class="ub-act"><button type="button" class="ub-later">Để sau</button><button type="button" class="ub-go">CẬP NHẬT</button></div>';
-      b.querySelector('.ub-go').addEventListener('click',doReload);
       b.querySelector('.ub-later').addEventListener('click',function(){ b.classList.remove('show'); snoozeUntil=Date.now()+30*60*1000; });
       document.body.appendChild(b);
     }
-    b.querySelector('.ub-txt span').textContent=nv+' (đang dùng '+V+') – bấm Cập nhật để dùng bản mới.';
+    var go=b.querySelector('.ub-go'), msg=b.querySelector('.ub-txt span'), title=b.querySelector('.ub-txt b');
+    var tried=ss(SKEY);
+    if(tried && vnum(tried)>=vnum(nv) && vnum(V)<vnum(nv)){
+      /* đã bấm cập nhật mà trang tải lại vẫn là bản cũ */
+      if(onGh){
+        title.textContent='Bản '+nv+' đang được phát hành';
+        msg.textContent='Máy chủ GitHub chưa kịp cập nhật (thường 1–3 phút). Bấm Thử lại sau ít phút.';
+        go.textContent='THỬ LẠI'; go.onclick=doReload;
+      } else {
+        title.textContent='Đã có phiên bản mới '+nv;
+        msg.textContent='Đường link Apps Script này chưa có bản mới. Mở bản trên GitHub để dùng ngay.';
+        go.textContent='MỞ BẢN MỚI'; go.onclick=openGh;
+      }
+    } else {
+      title.textContent='Đã có phiên bản mới';
+      msg.textContent=nv+' (đang dùng '+V+') – bấm Cập nhật để dùng bản mới.';
+      go.textContent='CẬP NHẬT'; go.onclick=doReload;
+    }
     var ins=document.getElementById('bcnInstall'); if(ins) ins.classList.remove('show');
     b.classList.add('show');
   }
   function start(){
     mount();
     setInterval(askServer,1500);
+    /* các khối giao diện có thể dựng lại menu/thanh bên: gắn lại dòng phiên bản định kỳ */
+    setInterval(function(){
+      var n=document.querySelectorAll('.bcn-ver').length; mount_();
+      if(document.querySelectorAll('.bcn-ver').length!==n) paint();
+    },3000);
     checkUpdate();
-    setInterval(checkUpdate,10*60*1000);
-    document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkUpdate(); });
+    setInterval(function(){ if(!document.hidden) checkUpdate(); },3*60*1000);
+    var wake=function(){ if(!document.hidden) checkUpdate(); };
+    document.addEventListener('visibilitychange',wake);
+    window.addEventListener('focus',wake);
+    window.addEventListener('pageshow',wake);
+    window.addEventListener('online',wake);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
