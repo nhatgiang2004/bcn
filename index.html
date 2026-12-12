@@ -87,6 +87,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script id="v470-theme-early">
+/* V470: tô bộ màu đã lưu ngay khi mở trang (màn hình đăng nhập không còn hiện màu mặc định) */
+(function(){ try{
+  var d=JSON.parse(localStorage.getItem('bcn_theme_vars_v1')||'null'); if(!d||!d.v) return;
+  var r=document.documentElement; r.setAttribute('data-theme',d.k);
+  Object.keys(d.v).forEach(function(k){ r.style.setProperty(k,d.v[k]); });
+  var m=document.querySelector('meta[name="theme-color"]'); if(m&&d.meta) m.setAttribute('content',d.meta);
+}catch(e){} })();
+</script>
 <style id="giao-dien-moi-css">
 #btnNhap, [data-target="btnNhap"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E")}
 #btnXem, [data-target="btnXem"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Cpath d='M9 12h6M9 16h4'/%3E%3C/svg%3E")}
@@ -9643,7 +9652,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V469";
+window.BCN_APP_VERSION = "V470";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
@@ -10845,9 +10854,61 @@ html[data-theme] #tabRaQuan .rq-pick-count{background:var(--brand-50);color:var(
     if(k==='blue'){ r.removeAttribute('data-theme'); Object.keys(vars).forEach(function(v){ r.style.removeProperty(v); }); }
     else { r.setAttribute('data-theme',k); Object.keys(vars).forEach(function(v){ r.style.setProperty(v,vars[v]); }); }
     var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content',t.meta);
+    /* V470: lưu sẵn biến màu để khối đầu trang tô màn hình ĐĂNG NHẬP ngay khi mở (không nháy màu xanh) */
+    try{ if(k==='blue') localStorage.removeItem(VARS_KEY); else localStorage.setItem(VARS_KEY,JSON.stringify({k:k,v:vars,meta:t.meta})); }catch(e){}
   }
-  apply(get());
-  window.bcnSetTheme=function(k){ try{ localStorage.setItem(KEY,k); }catch(e){} apply(k); paint(); };
+
+  /* ===== V470: bộ màu dùng chung toàn hệ thống =====
+     ADMIN chọn bộ màu -> lưu vào sheet MENU (dòng cfgTheme, Tên hiển thị = mã bộ màu).
+     Mọi máy đọc cấu hình menu (đã lưu tạm trong trình duyệt) -> áp dụng cho cả giao diện chính
+     lẫn màn hình ĐĂNG NHẬP. Tài khoản thường vẫn chọn được bộ màu riêng trên máy mình;
+     khi ADMIN đổi bộ màu hệ thống, các máy sẽ theo bộ màu mới. */
+  var VARS_KEY='bcn_theme_vars_v1', SYS_SEEN='bcn_theme_sys_seen', MENU_CACHE='bcn_menu_cfg_v1', ROW='cfgTheme';
+  function role(){ try{ return (typeof USER!=='undefined'&&USER)?String(USER.role||'').toUpperCase():''; }catch(e){ return ''; } }
+  function sysTheme(){
+    try{
+      var list=JSON.parse(localStorage.getItem(MENU_CACHE)||'null'); if(!Array.isArray(list)) return null;
+      var row=list.filter(function(x){ return x&&x.id===ROW; })[0];
+      var k=row&&row.show!==false ? String(row.label||'').trim() : '';
+      return THEMES[k] ? k : '';
+    }catch(e){ return null; }
+  }
+  function syncSys(){
+    var k=sysTheme(); if(k===null) return;
+    var seen=''; try{ seen=localStorage.getItem(SYS_SEEN)||''; }catch(e){}
+    if(k && k!==seen){
+      try{ localStorage.setItem(SYS_SEEN,k); localStorage.setItem(KEY,k); }catch(e){}
+      if(k!==curApplied){ apply(k); curApplied=k; paint(); }
+    }
+  }
+  function saveSys(k){
+    var run=window.google&&google.script&&google.script.run;
+    var msg=function(t,type){ if(typeof showMsg==='function' && document.getElementById('thThemeMsg')) showMsg('thThemeMsg',t,type); };
+    if(!run||typeof run.getMenuConfig!=='function'||typeof run.saveMenuConfig!=='function'||typeof TOKEN==='undefined'||!TOKEN){
+      msg('Đã đổi bộ màu trên máy này. Máy chủ chưa hỗ trợ lưu cho toàn hệ thống.','warning'); return;
+    }
+    msg('Đang lưu bộ màu cho toàn hệ thống...','warning');
+    google.script.run.withSuccessHandler(function(list){
+      list=(list||[]).filter(function(x){ return x.id!==ROW; });
+      list.push({order:997,id:ROW,name:'Bộ màu giao diện (mã bộ màu) – không xóa',label:k,parent:'',show:true});
+      google.script.run.withSuccessHandler(function(saved){
+        try{ localStorage.setItem(SYS_SEEN,k); }catch(e){}
+        if(window.bcnApplyMenu&&Array.isArray(saved)) window.bcnApplyMenu(saved);
+        else { try{ localStorage.setItem(MENU_CACHE,JSON.stringify(saved||list)); }catch(e){} }
+        msg('Đã lưu bộ màu “'+THEMES[k].name+'” cho toàn hệ thống (kể cả màn hình đăng nhập).','success');
+      }).withFailureHandler(function(e){ msg((e&&e.message)||'Không lưu được bộ màu.','error'); }).saveMenuConfig(TOKEN,list);
+    }).withFailureHandler(function(e){ msg((e&&e.message)||'Không đọc được cấu hình.','error'); }).getMenuConfig(TOKEN);
+  }
+
+  var curApplied=get();
+  apply(curApplied);
+  syncSys();
+  setInterval(syncSys,2000);
+  window.bcnSetTheme=function(k){
+    try{ localStorage.setItem(KEY,k); }catch(e){}
+    apply(k); curApplied=k; paint();
+    if(role()==='ADMIN') saveSys(k);
+  };
 
   function paint(){
     var cur=get();
@@ -10862,7 +10923,7 @@ html[data-theme] #tabRaQuan .rq-pick-count{background:var(--brand-50);color:var(
     var panel=document.createElement('div'); panel.id='thPanel'; panel.className='setting-account-card st-panel-hide';
     panel.style.gridColumn='1 / -1';
     panel.innerHTML='<div class="setting-account-title">Bộ màu giao diện</div>'+
-      '<div class="setting-card-subtitle">Chọn bộ màu tùy thích. Áp dụng ngay và được lưu trên thiết bị này.</div>'+
+      '<div class="setting-card-subtitle">Chọn bộ màu tùy thích, áp dụng ngay cho giao diện và màn hình đăng nhập. Tài khoản ADMIN chọn sẽ lưu cho toàn hệ thống.</div><div id="thThemeMsg" class="msg"></div>'+
       '<div class="th-grid">'+Object.keys(THEMES).map(function(k){ var t=THEMES[k];
         return '<button type="button" class="th-item" data-k="'+k+'" style="--pt1:'+t.t1+';--pt2:'+t.t2+';--pt3:'+t.t3+';--ps1:'+t.s1+';--ps2:'+t.s2+';--pa:'+t.acc+';--pl:'+t.b100+'">'+
           '<div class="th-prev"><div class="th-side"></div><div class="th-main"><div class="th-bar"></div><div class="th-dots"><i></i><i></i><i></i></div></div></div>'+
