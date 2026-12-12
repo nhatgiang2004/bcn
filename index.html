@@ -9621,8 +9621,10 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 </style>
 <style id="v472-hide-title-css">
 /* ===== V472: ẩn dòng tiêu đề "BÁO CÁO SỐ LIỆU BÁN HÀNG" sau khi đăng nhập ===== */
-html body.ui-mobile #appPage > .title,
-html[data-logo] body.ui-mobile #appPage > .title{display:none!important}
+/* V474: tăng độ ưu tiên – rule V465 (khi có logo) đặt sau đang làm thanh này hiện lại */
+html body.ui-mobile div#appPage > div.title,
+html[data-logo] body.ui-mobile div#appPage > div.title,
+html body div#appPage > div.title .bcn-title-logo{display:none!important}
 body.ui-mobile #mobileUserInfoSource{margin-top:calc(12px + env(safe-area-inset-top))!important}
 /* Máy tính: giữ thanh trên (có ô thông tin người dùng) nhưng bỏ chữ tiêu đề */
 html body:not(.ui-mobile) #appPage > .title{font-size:0!important;color:transparent!important;letter-spacing:0!important}
