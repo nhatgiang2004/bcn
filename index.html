@@ -906,6 +906,9 @@ td > button + button{margin-left:6px!important}
 #adminUserStatusFilterWrap,#adminServiceStatusFilterWrap{align-items:center;gap:8px}
 #adminUserStatusFilterWrap label,#adminServiceStatusFilterWrap label{margin:0;white-space:nowrap}
 #adminUserStatusFilterWrap select,#adminServiceStatusFilterWrap select{width:auto;min-width:140px}
+#adminUserStatusFilterWrap{flex-wrap:wrap}
+#adminUserSearch{width:auto;min-width:220px;flex:1 1 220px;margin:0}
+#btnAdminUserSearch{white-space:nowrap}
 
 /* --- Báo cáo đơn vị: chọn nhiều dịch vụ --- */
 .multi-filter-box{position:relative}
@@ -1394,7 +1397,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
 
     <div class="login-footer">
       <div class="login-version" id="loginVersion">
-        <span>Phiên bản <b id="loginAppVersion">V468</b></span>
+        <span>Phiên bản <b id="loginAppVersion">V469</b></span>
         <span class="dot" aria-hidden="true"></span>
         <span>Ngày tạo <b id="loginAppCreated">12/12/2026</b></span>
       </div>
@@ -1557,6 +1560,8 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
               <option value="Hoạt động">Hoạt động</option>
               <option value="Khóa">Khóa</option>
             </select>
+            <input id="adminUserSearch" type="search" placeholder="Tìm họ tên, tài khoản, đơn vị..." autocomplete="off" aria-label="Tìm người dùng">
+            <button id="btnAdminUserSearch" class="btn-green" type="button">TÌM</button>
           </div>
 
           <div id="adminServiceStatusFilterWrap" class="field" style="margin:0;display:none">
@@ -6208,10 +6213,18 @@ if (xemButton) {
       const detailHead = '<tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Đơn vị</th><th>Bộ phận</th><th>Cấp quyền</th><th>Trạng thái</th><th>Ghi chú</th>' + headAction + '</tr>';
       const userStatusFilterEl = document.getElementById('adminUserStatusFilter');
       const userStatusFilter = userStatusFilterEl ? String(userStatusFilterEl.value || '').trim().toLowerCase() : '';
+      // V469: ô tìm kiếm người dùng (lọc ngay trên trình duyệt, không phân biệt dấu/hoa thường).
+      const userSearchEl = document.getElementById('adminUserSearch');
+      const userSearchText = adminUserSearchNormalize(userSearchEl ? userSearchEl.value : '');
       const users = (Array.isArray(ADMIN_MASTER_DATA.users) ? ADMIN_MASTER_DATA.users.slice() : [])
         .filter(function(x){
           if (!userStatusFilter) return true;
           return String(x.status || '').trim().toLowerCase() === userStatusFilter;
+        })
+        .filter(function(x){
+          if (!userSearchText) return true;
+          const hay = adminUserSearchNormalize([x.hoTen, x.username, x.donVi, x.boPhan, x.role, x.status, x.ghiChu].join(' '));
+          return userSearchText.split(' ').every(function(w){ return hay.indexOf(w) >= 0; });
         });
 
       // Người dùng hiển thị theo NHÓM ĐƠN VỊ, giống giao diện "Chưa báo cáo".
@@ -6233,7 +6246,7 @@ if (xemButton) {
           const gid = 'adminUnit_' + gi;
 
           // Dòng nhóm đơn vị: click cả dòng để mở/đóng chi tiết.
-          htmlBody += `<tr class="admin-unit-group" style="cursor:pointer" title="Bấm để xem danh sách người dùng">
+          htmlBody += `<tr class="admin-unit-group${userSearchText ? ' admin-search-open' : ''}" style="cursor:pointer" title="Bấm để xem danh sách người dùng">
             <td>${gi + 1}</td>
             <td><button type="button" class="btn-warn" style="min-width:34px;padding:5px 9px" aria-label="Xem người dùng">+</button></td>
             <td><strong>${escapeHtml(group.name)}</strong></td>
@@ -6275,7 +6288,9 @@ if (xemButton) {
         });
       services.forEach(function(x, i){ htmlBody += `<tr><td class="num">${i + 1}</td><td>${escapeHtml(x.maDV)}</td><td>${escapeHtml(x.tenDV)}</td><td>${escapeHtml(x.nhomDV)}</td><td class="num">${x.donGia === '' ? '' : formatNumber(x.donGia)}</td><td>${escapeHtml(x.status)}</td><td><div class="admin-actions"><button type="button" onclick="editAdminService(${x.rowNumber})">Sửa</button><button type="button" onclick="deleteAdminService(${x.rowNumber})">Xóa</button></div></td></tr>`; });
     }
-    head.innerHTML=htmlHead; body.innerHTML=htmlBody || '<tr><td colspan="8" class="muted">Chưa có dữ liệu.</td></tr>';
+    const emptyText = (ADMIN_MASTER_TAB === 'nguoiDung' && adminUserSearchNormalize((document.getElementById('adminUserSearch') || {}).value || ''))
+      ? 'Không tìm thấy người dùng phù hợp.' : 'Chưa có dữ liệu.';
+    head.innerHTML=htmlHead; body.innerHTML=htmlBody || '<tr><td colspan="8" class="muted">' + emptyText + '</td></tr>';
 
     // Gắn sự kiện sau khi render: click dòng đơn vị để mở/đóng danh sách người dùng.
     if (ADMIN_MASTER_TAB === 'nguoiDung') {
@@ -6290,6 +6305,8 @@ if (xemButton) {
           if (btn) btn.textContent = hidden ? '−' : '+';
         }
         row.addEventListener('click', toggleUserDetail);
+        // Đang tìm kiếm: mở sẵn danh sách để thấy ngay người dùng khớp.
+        if (row.classList.contains('admin-search-open')) toggleUserDetail();
         const btn = row.querySelector('button');
         if (btn) btn.addEventListener('click', function(e){ e.stopPropagation(); toggleUserDetail(); });
       });
@@ -6304,7 +6321,29 @@ if (xemButton) {
     }
   }
 
+  function adminUserSearchNormalize(v) {
+    return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
   function bindAdminStatusFilters() {
+    const userSearch = document.getElementById('adminUserSearch');
+    const userSearchBtn = document.getElementById('btnAdminUserSearch');
+    if (userSearch && !userSearch.dataset.bound) {
+      let searchTimer = null;
+      userSearch.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderAdminMaster, 250);
+      });
+      userSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchTimer); renderAdminMaster(); }
+      });
+      userSearch.dataset.bound = '1';
+    }
+    if (userSearchBtn && !userSearchBtn.dataset.bound) {
+      userSearchBtn.addEventListener('click', function () { renderAdminMaster(); if (userSearch) userSearch.focus(); });
+      userSearchBtn.dataset.bound = '1';
+    }
     const userFilter = document.getElementById('adminUserStatusFilter');
     const serviceFilter = document.getElementById('adminServiceStatusFilter');
 
@@ -9604,7 +9643,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V468";
+window.BCN_APP_VERSION = "V469";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
