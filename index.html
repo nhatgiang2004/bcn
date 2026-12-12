@@ -1394,7 +1394,7 @@ body.ui-mobile #mobileUserInfoSource{justify-self:stretch}
 
     <div class="login-footer">
       <div class="login-version" id="loginVersion">
-        <span>Phiên bản <b id="loginAppVersion">V467</b></span>
+        <span>Phiên bản <b id="loginAppVersion">V468</b></span>
         <span class="dot" aria-hidden="true"></span>
         <span>Ngày tạo <b id="loginAppCreated">12/12/2026</b></span>
       </div>
@@ -9604,7 +9604,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V467";
+window.BCN_APP_VERSION = "V468";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
@@ -10993,13 +10993,10 @@ html[data-logo] body.ui-mobile .bcn-title-logo{display:block;width:28px;height:2
 })();
 </script>
 <style id="v467-bg-css">
-/* ===== V467: ẢNH NỀN DESKTOP (Tham số → Giao diện). Chỉ áp dụng trên máy tính (không có body.ui-mobile). ===== */
-html[data-appbg] body:not(.ui-mobile),
+/* ===== V467/V468: ẢNH NỀN MÀN HÌNH ĐĂNG NHẬP trên máy tính (Tham số → Giao diện). Không áp dụng trong app và trên điện thoại. ===== */
 html[data-appbg] body.v59-login-visible:not(.ui-mobile){
   background:linear-gradient(rgba(244,246,251,var(--app-bg-veil,.35)),rgba(244,246,251,var(--app-bg-veil,.35))),var(--app-bg) center/cover no-repeat fixed!important;
 }
-html[data-appbg] body:not(.ui-mobile) #appPage{background:transparent!important}
-html[data-appbg] body:not(.ui-mobile) #uiSectionHeader{text-shadow:0 1px 2px rgba(255,255,255,.85)}
 #thBg{margin-top:22px;padding-top:18px;border-top:1px dashed var(--line,#e2e8f0)}
 #thBg .bg-row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-top:10px}
 #thBg .bg-prev{flex:0 0 auto;width:220px;height:124px;border-radius:14px;border:1px solid var(--line,#e2e8f0);background:#f4f6fb center/cover no-repeat;
@@ -11073,7 +11070,7 @@ html[data-appbg] body:not(.ui-mobile) #uiSectionHeader{text-shadow:0 1px 2px rgb
     el('thBgReset').style.display=admin?'':'none';
     el('thBgUrl').disabled=!admin; el('thBgVeil').disabled=!admin;
     el('thBgNote').innerHTML=admin
-      ?'Dán link ảnh (JPG/PNG, nên ảnh ngang từ 1920px). Link <b>Google Drive</b> phải chia sẻ “Bất kỳ ai có đường liên kết”. Bấm <b>Xem thử</b> rồi <b>Lưu cho toàn hệ thống</b>: mọi máy tính sẽ có ảnh nền này ở màn đăng nhập và trong app. Điện thoại giữ nền như cũ.'
+      ?'Dán link ảnh (JPG/PNG, nên ảnh ngang từ 1920px). Link <b>Google Drive</b> phải chia sẻ “Bất kỳ ai có đường liên kết”. Bấm <b>Xem thử</b> rồi <b>Lưu cho toàn hệ thống</b>: mọi máy tính sẽ có ảnh nền này ở màn hình đăng nhập. Điện thoại giữ nền như cũ.'
       :'Ảnh nền do tài khoản quản trị (ADMIN) thiết lập cho toàn hệ thống.';
   }
   function build(n){
@@ -11081,8 +11078,8 @@ html[data-appbg] body:not(.ui-mobile) #uiSectionHeader{text-shadow:0 1px 2px rgb
     if(el('thBg')) return true;
     if(!el('thLogo') && n<20) return false;   // đợi khu Logo dựng xong để đặt ảnh nền ngay dưới
     var d=document.createElement('div'); d.id='thBg';
-    d.innerHTML='<div class="setting-account-title">Ảnh nền giao diện máy tính</div>'+
-      '<div class="setting-card-subtitle">Ảnh phủ toàn bộ nền phía sau các khung nội dung, cả màn hình đăng nhập. Chỉ áp dụng trên máy tính.</div>'+
+    d.innerHTML='<div class="setting-account-title">Ảnh nền màn hình đăng nhập (máy tính)</div>'+
+      '<div class="setting-card-subtitle">Ảnh phủ toàn bộ nền phía sau khung đăng nhập. Chỉ áp dụng trên máy tính, không ảnh hưởng giao diện bên trong app.</div>'+
       '<div class="bg-row"><div class="bg-prev" id="thBgPrev"><div class="bg-veil"></div><div class="bg-card"></div>'+
       '<span id="thBgEmpty" style="position:absolute;bottom:6px">Chưa có ảnh nền</span></div>'+
       '<div class="bg-form"><input id="thBgUrl" type="url" inputmode="url" placeholder="https://... (link ảnh nền)">'+
@@ -11098,7 +11095,7 @@ html[data-appbg] body:not(.ui-mobile) #uiSectionHeader{text-shadow:0 1px 2px rgb
     });
     el('thBgTry').onclick=function(){
       var v=el('thBgVeil').value;
-      test(normalizeUrl(el('thBgUrl').value)).then(function(u){ apply(u,v); preview(u,v); showMsg('thBgMsg','Ảnh nền hiển thị tốt. Bấm “Lưu cho toàn hệ thống” để áp dụng cho mọi máy tính.','success'); },function(m){ showMsg('thBgMsg',m,'error'); });
+      test(normalizeUrl(el('thBgUrl').value)).then(function(u){ apply(u,v); preview(u,v); showMsg('thBgMsg','Ảnh hợp lệ. Bấm “Lưu cho toàn hệ thống” rồi đăng xuất để thấy ảnh nền ở màn hình đăng nhập.','success'); },function(m){ showMsg('thBgMsg',m,'error'); });
     };
     el('thBgSave').onclick=function(){ save(normalizeUrl(el('thBgUrl').value),clampVeil(el('thBgVeil').value)); };
     el('thBgReset').onclick=function(){ el('thBgUrl').value=''; save('',storedVeil()); };
