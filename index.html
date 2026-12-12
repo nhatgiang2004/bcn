@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta name="bcn-version" content="V473"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
+<meta name="bcn-version" content="V474"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
 <!-- BCN-GITHUB:START -->
   <!-- Khối này chỉ có ở bản chạy trên GitHub Pages (index.html).
        Chỉ cần sửa APP_URL khi Apps Script đổi link triển khai. -->
@@ -9621,8 +9621,10 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.92)}
 </style>
 <style id="v472-hide-title-css">
 /* ===== V472: ẩn dòng tiêu đề "BÁO CÁO SỐ LIỆU BÁN HÀNG" sau khi đăng nhập ===== */
-html body.ui-mobile #appPage > .title,
-html[data-logo] body.ui-mobile #appPage > .title{display:none!important}
+/* V474: tăng độ ưu tiên – rule V465 (khi có logo) đặt sau đang làm thanh này hiện lại */
+html body.ui-mobile div#appPage > div.title,
+html[data-logo] body.ui-mobile div#appPage > div.title,
+html body div#appPage > div.title .bcn-title-logo{display:none!important}
 body.ui-mobile #mobileUserInfoSource{margin-top:calc(12px + env(safe-area-inset-top))!important}
 /* Máy tính: giữ thanh trên (có ô thông tin người dùng) nhưng bỏ chữ tiêu đề */
 html body:not(.ui-mobile) #appPage > .title{font-size:0!important;color:transparent!important;letter-spacing:0!important}
@@ -9698,7 +9700,7 @@ body.ui-mobile #mobileBottomNav > button:active .mnav-icon{transform:scale(.9)}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V473";
+window.BCN_APP_VERSION = "V474";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
 window.BCN_APP_DATE = "12/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
