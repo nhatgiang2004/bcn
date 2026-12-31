@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta name="bcn-version" content="V477"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
+<meta name="bcn-version" content="V478"><!-- V473: số phiên bản để nút Cập nhật đọc nhanh – tăng cùng BCN_APP_VERSION -->
 <!-- BCN-GITHUB:START -->
   <!-- Khối này chỉ có ở bản chạy trên GitHub Pages (index.html).
        Chỉ cần sửa APP_URL khi Apps Script đổi link triển khai. -->
@@ -9740,9 +9740,9 @@ body.ui-mobile #mobileUserInfoSource > .bcn-upd:disabled{opacity:.7}
 <script id="v445-version-js">
 /* ===== V445: HIỂN THỊ PHIÊN BẢN & BÁO KHI CÓ BẢN MỚI =====
    Mỗi lần cập nhật giao diện: tăng BCN_APP_VERSION. Code.gs có APP_VERSION tương ứng. */
-window.BCN_APP_VERSION = "V477";
+window.BCN_APP_VERSION = "V478";
 /* Ngày tạo/cập nhật bản giao diện này – hiện ở màn hình đăng nhập */
-window.BCN_APP_DATE = "12/12/2026";
+window.BCN_APP_DATE = "31/12/2026";
 /* Bản máy chủ (Code.gs) tối thiểu mà giao diện này cần – chỉ báo đỏ khi máy chủ cũ hơn bản này */
 window.BCN_SERVER_MIN = "V461";
 (function(){
@@ -11540,5 +11540,41 @@ html[data-appbg] body.v59-login-visible:not(.ui-mobile){
 })();
 </script>
 
+<style id="v478-hover-zoom-css">
+/* ===== V478: rê chuột vào menu / biểu tượng thì phóng to nhẹ =====
+   Chỉ áp dụng khi dùng chuột (điện thoại cảm ứng không bị ảnh hưởng).
+   Dùng thuộc tính "scale" riêng để không đè "transform" sẵn có. Chỉnh độ phóng ở 2 biến dưới đây. */
+:root{--zoom-menu:1.04;--zoom-icon:1.22}
+@media (hover:hover) and (pointer:fine){
+  #appPage > .nav > button,
+  #appPage > .nav > .nav-parent{
+    transform-origin:left center;
+    transition:background .15s,color .15s,scale .2s cubic-bezier(.34,1.4,.64,1);
+  }
+  #appPage > .nav > button::before,
+  #appPage > .nav > .nav-parent::before,
+  #mobileMoreMenu > button .more-line-icon,
+  .dashboard-kpi-icon,.faceid-svg,.password-toggle svg{transition:scale .2s cubic-bezier(.34,1.4,.64,1)}
+  body.ui-mobile #mobileBottomNav > button .mnav-icon{
+    transition:transform .18s ease,background-color .18s ease,scale .2s cubic-bezier(.34,1.4,.64,1);
+  }
+  #mobileMoreMenu > button,#tabSetting .st-tab{transition:scale .2s cubic-bezier(.34,1.4,.64,1)}
+
+  #appPage > .nav > button:not(:disabled):hover,
+  #appPage > .nav > .nav-parent:hover,
+  #mobileMoreMenu > button:not(:disabled):hover,
+  #tabSetting .st-tab:hover{scale:var(--zoom-menu)}
+
+  #appPage > .nav > button:not(:disabled):hover::before,
+  #appPage > .nav > .nav-parent:hover::before,
+  #mobileBottomNav > button:not(:disabled):hover .mnav-icon,
+  #mobileMoreMenu > button:not(:disabled):hover .more-line-icon,
+  .dashboard-metric:hover .dashboard-kpi-icon,
+  .login-faceid-icon:hover .faceid-svg,
+  .password-toggle:hover svg{scale:var(--zoom-icon)}
+}
+/* Máy đã bật "Giảm chuyển động" thì không phóng */
+@media (prefers-reduced-motion:reduce){:root{--zoom-menu:1;--zoom-icon:1}}
+</style>
 </body>
 </html>
